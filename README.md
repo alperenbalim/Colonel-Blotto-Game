@@ -2,6 +2,14 @@
 
 [![Build LaTeX PDF Reports](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/build-pdf.yml/badge.svg)](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/build-pdf.yml)
 
+Colonel Blotto is a simultaneous-move, imperfect-information game where players allocate limited troops across multiple battlefields, with the winner determined by who secures the most fronts. Because any deterministic allocation can be directly countered, no unbeatable pure strategy exists for a single match.
+
+Rather than optimizing for a single game, this project investigates strategies that maximize long-term performance and minimize exploitability over repeated plays. It combines classical game-theoretic foundations—such as Oliver Gross's geometric solution—with modern computational methods, including Monte Carlo simulations and algorithms designed to converge toward a Nash equilibrium. The main objective is to analyze how unexploitable strategies emerge and perform in the long run.
+
+Additionally, this repository explores how Counterfactual Regret Minimization (CFR)—an algorithm widely used in other imperfect-information games like poker—adapts to and behaves within the Colonel Blotto domain. The codebase and experiments were implemented using AI-assisted workflows with Claude Opus and Gemini.
+
+---
+
 Analytical proofs, exact orbit-reduced Linear Programming (HiGHS), normal-form CFR+ / Regret Matching+ self-play learning dynamics, and 2,000,000-sample held-out Monte Carlo best-response verification for continuous and discrete **Colonel Blotto** games across varying battlefield counts (`K`), troop budgets (`S`), and victory rules (`maj` vs. `add`).
 
 ---
