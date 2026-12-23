@@ -1,0 +1,43 @@
+name: Build LaTeX PDF Report
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "blotto_rapor.tex"
+      - "results/*.png"
+      - ".github/workflows/build-pdf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build_pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile blotto_rapor.tex to PDF
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: blotto_rapor.tex
+          args: -pdf -interaction=nonstopmode -halt-on-error
+
+      - name: Upload PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blotto_rapor_pdf
+          path: blotto_rapor.pdf
+
+      - name: Commit updated PDF to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add blotto_rapor.pdf
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: build blotto_rapor.pdf from LaTeX [skip ci]"
+            git push
+          fi
