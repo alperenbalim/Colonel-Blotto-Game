@@ -1,0 +1,138 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{hyperref}
+
+\renewcommand{\tablename}{Tablo}
+\renewcommand{\abstractname}{Özet}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  urlcolor=blue!65!black,
+  citecolor=blue!65!black,
+  pdftitle={Colonel Blotto Arastirmasi Icin Gelecek Deneysel Yol Haritasi},
+  pdfauthor={Colonel Blotto Arastirma Projesi}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\DeclareMathOperator{\expl}{expl}
+\DeclareMathOperator{\sgn}{sign}
+
+\title{\textbf{Başka Neler Test Edilebilir? Colonel Blotto Oyunları İçin Gelecek Deneysel ve Algoritmik Yol Haritası}\\[0.35em]
+\large Simetrik Tek-Aşamalı Dengelerin Ötesinde Altı Sınanabilir Araştırma Uzantısı}
+\author{\texttt{paper/blotto\_report\_tr.tex} Eşlikçi Yol Haritası (İngilizce Ana Metinden Tam Çeviri)}
+\date{23 Aralık 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Çekirdek kod tabanımız (\texttt{blotto/}), simetrik sürekli toplam Colonel Blotto ($K \ge 2$) ve çoğunluk Colonel Blotto ($K \in \{3, 4\}$) için kesin analitik çözümlerin yanı sıra $296.010$ saf stratejiye kadar kesikli $(K, S)$ oyunlar için yörünge-indirgenmiş Doğrusal Programlama ve normal-form CFR+ / Regret Matching+ çözücüleri sunmaktadır. Bu eşlikçi döküman; devasa kombinatorik ölçeklere, açık bir problem olan sürekli $K \ge 5$ çoğunluk dengesine, Poker'deki tam ağaç-gezinmeli \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{CFR+} algoritmasının doğrudan çalıştığı çok-aşamalı eksik-bilgili oyun ağaçlarına, asimetrik bütçelere, pürüzsüz yıpranma fonksiyonlarına ve çok-oyunculu rekabete uzanan \textbf{altı somut, yanlışlanabilir deney paketi} tanımlamaktadır.
+\end{abstract}
+
+% =============================================================================
+\section{Deney Paketi 1: Double Oracle ve Dinamik Programlama ile Devasa $(K, S)$ Ölçekleri}
+% =============================================================================
+
+\paragraph{Mevcut Çözücüdeki Darboğaz:}
+Yörünge indirgemesi $\binom{S+K-1}{K-1}$ kompozisyonu tam sayı bölünümleri $p_K(S)$ sayısına indirir (ör. $K=7, S=21$'de $436$ yörünge). Ancak $K=15, S=200$ olduğunda yörünge sayısı bile $10^7$'yi aşar ve tam getiri matrisini ($N_{\text{orb}}^2$) RAM'de kurmak olanaksızlaşır.
+
+\paragraph{Test Edilecek Algoritmik Hipotez:}
+Deney E2'de denge desteğinin (support) tam uzaya kıyasla çok seyrek kaldığı görülmüştür (ör. $K=7, S=21$'de $436$ yörüngenin yalnızca $7$'si pozitif ağırlık taşır). Dolayısıyla bir \textbf{Double Oracle} (\href{https://en.wikipedia.org/wiki/Column_generation}{sütun üretimi} / PSRO) döngüsü, tüm kompozisyonları hiç saymadan kesin dengeyi bulabilir:
+\begin{enumerate}
+  \item Küçük bir aktif saf strateji havuzu $\mathcal{A}_t \subset \Delta_{K,S}$ tutulur ($20$ sezgisel tahsisle başlatılır).
+  \item Küçük $|\mathcal{A}_t| \times |\mathcal{A}_t|$ minimax \href{https://en.wikipedia.org/wiki/Linear_programming}{Doğrusal Programı} çözülerek güncel karışım $p^{(t)}$ bulunur.
+  \item $a^* = \arg\max_{a \in \Delta_{K,S}} \mathbb{E}_{X \sim p^{(t)}}[u(a, X)]$ karşı hamlesini bulan kesin \textbf{En İyi Tepki Kahini (Best-Response Oracle)} çağrılır:
+  \begin{itemize}
+    \item \emph{Toplam kuralında (\texttt{add}):} Getiri kulvarlara göre ayrışır! Her kulvar için $g_i(v) = \frac{1}{K}\mathbb{E}[\sgn(v - X_i)]$ ($v \in \{0,\dots,S\}$) önceden hesaplanır ve standart \href{https://en.wikipedia.org/wiki/Knapsack_problem}{sırt çantası (knapsack)} \href{https://en.wikipedia.org/wiki/Dynamic_programming}{dinamik programlaması} $V(i, s) = \max_{0 \le v \le s}[V(i-1, s-v) + g_i(v)]$ kesin olarak $O(K S^2)$ zamanda çözülür ($K=30, S=1000$ için bile milisaniyeler sürer).
+    \item \emph{Çoğunluk kuralında (\texttt{maj}):} Aktif $M = |\mathcal{A}_t|$ saf rakip profiline karşı net kulvar galibiyetlerini izleyen bir tam sayılı program (MILP) veya dal-sınır (branch-and-bound) araması çalıştırılır.
+  \end{itemize}
+  \item Kahin $\le 10^{-12}$ değer döndürdüğü anda \textbf{tam oyunda kesin Nash sertifikasıyla} durulur; aksi halde $a^*$ stratejisi $\mathcal{A}_{t+1}$ havuzuna eklenir.
+\end{enumerate}
+
+% =============================================================================
+\section{Deney Paketi 2: Açık $K \ge 5$ Sürekli Çoğunluk Dengesinin Çözümü}
+% =============================================================================
+
+\paragraph{Deney E5 ve E6'da Ortaya Çıkan Açık Problem:}
+$K \ge 5$ olduğunda 2'li ve 3'lü bloklarla eşlenen 1B $U[0, 2/K]$ marjinalleri çoğunluk kuralında çöker ($K=5$'te $\expl_{\text{maj}} = +0.0997$); kesikli LP çözümlerinin naif düzgün \href{https://en.wikipedia.org/wiki/Dither}{titreşimle (dithering)} sürekliye taşınması ise ($x_i = (a_i + u_i)/(S + \sum u_j)$) pozitif gürültünün sınır sıfırlarını ($a_i = 0$) yok edip tepe tahsisleri $2/K$'nın altına büzmesi nedeniyle daha da ağır sömürülür ($+0.1207$).
+
+\paragraph{Held-Out MC Motorumuza Karşı Test Edilecek İki Somut Yapı:}
+\begin{enumerate}
+  \item \textbf{Sıfır-Koruyucu Atomlu Taşıma:} $a_i = 0$ olduğunda $x_i = 0$ değeri \emph{kesin} tutulur ($\Delta_K$ yüzeylerindeki sınır nokta kütleleri korunur) ve yalnızca aktif koordinatlara $\{i : a_i > 0\}$ üst destek tavanını büzmeyen sıfır-ortalamalı simetrik pertürbasyon uygulanır. $K=5$'te $S: 20 \to 100$ büyürken $\expl_{\text{maj}}$ değerinin $O(1/S)$ hızıyla sıfıra inip inmediği test edilir.
+  \item \textbf{Sinirsel Copula PSRO:} Permütasyona eşdeğişken bir üretici ağ $G_\theta : \mathbb{R}^d \to \Delta_K$ tanımlanarak evrimsel/türevlenebilir en-iyi-tepki saldırganlarına karşı eğitilir ve elde edilen dağılım $N=2.000.000$ bağımsız örneklemli değerlendiricimizde (\texttt{blotto/mc.py}) sınanır.
+\end{enumerate}
+
+% =============================================================================
+\section{Deney Paketi 3: Ağaç-Gezinmeli CFR+ ile Çok-Aşamalı Ardışık ve Bayesian Blotto}
+% =============================================================================
+
+\paragraph{Ağaç CFR+ Burada Neden Devreye Girer?}
+Ana makalemizde tek-aşamalı eşzamanlı Blotto oyuncu başına tek bir bilgi kümesine sahip olduğu için \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{CFR+} normal-form Regret Matching+'a indirgenmişti. Oysa gerçek stratejik çatışmalar \emph{ardışık yedek kuvvetler} ve \emph{gizli istihbarat} içerir --- bu da doğrudan Poker'e benzeyen devasa eksik-bilgili oyun ağaçları doğurur:
+\begin{enumerate}
+  \item \textbf{İki Dalgalı Takviyeli Blotto:} Her komutan 1. Dalga'da $S_A$ asker sürer, hangi cephelerde önde/berabere/geride olduğunu gözlemler ve 2. Dalga'da $S_B$ yedek askeri dağıtır. Bilgi kümeleri $K$ ve $S_A$ ile üstel büyür; tablosal **CFR+**, **Monte Carlo CFR (External-Sampling MCCFR)** ve **Discounted CFR (DCFR)** doğrudan karşılaştırılabilir.
+  \item \textbf{Bayesian Gizli-Bütçeli Blotto:} Doğa, Oyuncu 1'in asker sayısını $S_1 \in \{12, 16, 20\}$ ve Oyuncu 2'nin asker sayısını $S_2 \in \{12, 16, 20\}$ bilinen bir önsel dağılımdan gizlice çeker. Komutanlar yalnızca kendi bütçelerini görerek tahsis yapar. Ağaç CFR+ tüm bütçe tiplerini eşzamanlı optimize ederek \href{https://en.wikipedia.org/wiki/Bayesian_game#Bayesian_Nash_equilibrium}{Bayesian Nash dengesine} yakınsar.
+\end{enumerate}
+
+% =============================================================================
+\section{Deney Paketi 4: Asimetrik Bütçeler ($S_1 \neq S_2$) ve Ağırlıklı Kulvarlar ($w_i$)}
+% =============================================================================
+
+\begin{itemize}
+  \item \textbf{Asimetrik Asker Oranları ($S_2 / S_1 \in (0, 1)$):} Sürekli toplam Blotto'da Roberson (2006), zayıf oyuncunun bütçe oranı $B_2 / B_1$ kritik $\frac{k-1}{k}$ eşiklerinin altına indikçe zayıf tarafın aniden ``gerilla savaşına'' geçtiğini --- cephelerin bir kısmına $0$'da pozitif olasılık atomları koyarak tamamen terk ettiğini ve kalan cephelerde öngörülemez biçimde yoğunlaştığını --- kanıtlamıştır. Asimetrik oyunlar artık ters-simetrik olmadığından oyun değeri $v(S_1, S_2) > 0$, kesin kesikli LP ile Roberson'ın sürekli formülü arasında zengin bir karşılaştırma ölçütü sunar.
+  \item \textbf{Farklı Stratejik Değerli Kulvarlar ($w_1 > w_2 > \dots > w_K$):} \href{https://en.wikipedia.org/wiki/United_States_Electoral_College}{Seçiciler Kurulu (Electoral College)} kampanyaları veya katmanlı siber güvenlik varlıkları ($d = \sum_{i=1}^K w_i \sgn(y_i - x_i)$). Tam $S_K$ simetrisi eşit ağırlıklı kümelerin alt-gruplarına kırılır; \texttt{add} altında $w_i$ ile doğrusal ölçeklenen harcamanın \texttt{maj} altında ``kilit (pivot)'' kulvarlara nasıl doğrusal olmayan biçimde kaydığı ölçülebilir.
+\end{itemize}
+
+% =============================================================================
+\section{Deney Paketi 5: Pürüzsüz Yarışma Başarı Fonksiyonları (Tullock / Lanchester)}
+% =============================================================================
+
+Klasik Blotto süreksiz bir basamak fonksiyonu kullanır: $51$ asker $50$ askeri $\%100$ kesinlikle yener. Gürültülü gerçek dünya yarışmalarında (reklam, Ar-Ge yarışları, fiziksel çatışma) $i$ kulvarı pürüzsüz \href{https://en.wikipedia.org/wiki/Contest_success_function}{Tullock yarışma olasılığıyla} kazanılır:
+\[
+  P(\text{Oyuncu 1 kulvar } i\text{'yi kazanır}) = \frac{y_i^\gamma}{y_i^\gamma + x_i^\gamma}, \qquad \gamma > 0.
+\]
+\textbf{Çatallanma (Bifurcation) Deneyi:} Küçük kararlılık üssü $\gamma \le 1$ için içbükeylik \emph{tekil bir saf-strateji Nash dengesi} ($x_i^* = 1/K$, eşit bölüşüm!) üretir. $\gamma$ kritik bir $\gamma^*(K)$ eşiğini aştığında saf denge yerel içbükeyliğini kaybeder ve rastgele Blotto karma stratejilerine çatallanır; $\gamma \to \infty$ iken bizim süreksiz Gross dengemize yakınsar. $\gamma \in [0.5, 50]$ aralığında RM+ koşturmak deterministikten rastgeleye bu faz geçişini tam olarak haritalar.
+
+% =============================================================================
+\section{Deney Paketi 6: Çok Oyunculu ($M \ge 3$) Blotto ve Kaba İlişkili Dengeler (CCE)}
+% =============================================================================
+
+$M \ge 3$ komutan eşzamanlı yarıştığında ve her kulvarı en yüksek tek teklif sahibi kazandığında (çoğulculuk kuralı), oyun artık iki oyunculu sıfır-toplamlı değildir ve \href{https://en.wikipedia.org/wiki/Minimax_theorem}{von Neumann Minimax Teoremi} geçerliliğini yitirir. Eşzamanlı öz-oyunda $M$ adet bağımsız Regret Matching+ öğrenicisi koşturmak, ampirik ortak geçmişin \textbf{\href{https://en.wikipedia.org/wiki/Correlated_equilibrium}{Kaba İlişkili Denge (Coarse Correlated Equilibrium --- CCE)}} kümesine yakınsamasını garanti eder. $M=3$ RM+ ajanının marjinal stratejilerinin simetrik bir Nash dengesine mi oturduğu yoksa Shapley oyununa benzer kalıcı limit döngülerine mi girdiği doğrudan test edilebilir.
+
+\vspace{0.8em}
+\begin{table}[H]
+\centering
+\caption{Önerilen Altı Gelecek Deney Paketinin ve Gerekli Çözücü Eklentilerinin Özeti}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Paket} & \textbf{Oyun Uzantısı} & \textbf{Uygulanacak Ana Algoritma} & \textbf{Kesin Doğrulama Ölçütü} \\
+\midrule
+1 & Büyük kesikli $K \le 20, S \le 500$ & Double Oracle + $O(KS^2)$ Sırt Çantası DP & Kesin kahin en-iyi-tepki açığı \\
+2 & Sürekli $K \ge 5$ çoğunluk & Sıfır-koruyucu taşıma \& Sinirsel PSRO & Held-out MC ($N=2\text{M}$) Bonf.\ sınırı \\
+3 & İki-dalga \& Bayesian gizli $S$ & Tam ağaç-gezinmeli CFR+ \& MCCFR & Ağaç en-iyi-tepki sömürülebilirliği \\
+4 & Asimetrik $S_1 \neq S_2$ \& ağırlık $w_i$ & İki-matrisli sıfır-toplam LP ($v \neq 0$) & Primal--dual LP ikilik açığı \\
+5 & Pürüzsüz Tullock üssü $\gamma$ & Ayrıklaştırılmış RM+ \& Hessian testi & $\expl(x_{\text{eşit}})$ vs.\ $\gamma$ çatallanma eğrisi \\
+6 & Çok-oyunculu $M \ge 3$ çoğulculuk & $M$-ajanlı öz-oyun RM+ & Ampirik CCE maksimum pişmanlığı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

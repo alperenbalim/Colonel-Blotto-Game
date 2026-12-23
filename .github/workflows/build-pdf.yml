@@ -1,11 +1,12 @@
-name: Build LaTeX PDF Report
+name: Build LaTeX PDF Reports
 
 on:
   push:
     branches:
       - main
     paths:
-      - "blotto_rapor.tex"
+      - "paper/*.tex"
+      - "future_work/*.tex"
       - "results/*.png"
       - ".github/workflows/build-pdf.yml"
   workflow_dispatch:
@@ -14,30 +15,44 @@ permissions:
   contents: write
 
 jobs:
-  build_pdf:
+  build_pdfs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile blotto_rapor.tex to PDF
+      - name: Compile main papers (EN and TR) to PDF
         uses: xu-cheng/latex-action@v3
         with:
-          root_file: blotto_rapor.tex
+          working_directory: paper
+          root_file: |
+            blotto_report_en.tex
+            blotto_report_tr.tex
           args: -pdf -interaction=nonstopmode -halt-on-error
 
-      - name: Upload PDF artifact
+      - name: Compile future work roadmaps (EN and TR) to PDF
+        uses: xu-cheng/latex-action@v3
+        with:
+          working_directory: future_work
+          root_file: |
+            future_tests_en.tex
+            future_tests_tr.tex
+          args: -pdf -interaction=nonstopmode -halt-on-error
+
+      - name: Upload all compiled PDF artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: blotto_rapor_pdf
-          path: blotto_rapor.pdf
+          name: colonel_blotto_pdfs
+          path: |
+            paper/*.pdf
+            future_work/*.pdf
 
-      - name: Commit updated PDF to repository
+      - name: Commit compiled PDFs back to repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add blotto_rapor.pdf
+          git add paper/*.pdf future_work/*.pdf
           if ! git diff --cached --quiet; then
-            git commit -m "chore: build blotto_rapor.pdf from LaTeX [skip ci]"
+            git commit -m "chore: compile EN/TR LaTeX reports and future roadmap PDFs [skip ci]"
             git push
           fi

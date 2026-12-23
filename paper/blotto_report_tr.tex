@@ -1,0 +1,378 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\graphicspath{{../results/}{results/}{./}}
+
+\renewcommand{\contentsname}{İçindekiler}
+\renewcommand{\figurename}{Şekil}
+\renewcommand{\tablename}{Tablo}
+\renewcommand{\abstractname}{Özet}
+\renewcommand{\refname}{Kaynaklar}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  urlcolor=blue!65!black,
+  citecolor=blue!65!black,
+  pdftitle={Surekli ve Kesikli Colonel Blotto Oyunlarinda Kesin Dengeler, En Kotu Durum Somurulebilirligi ve Pismanlik Minimizasyonu},
+  pdfauthor={Colonel Blotto Arastirma Projesi}
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\DeclareMathOperator{\expl}{expl}
+\DeclareMathOperator{\sgn}{sign}
+\DeclareMathOperator{\Eq}{Eq}
+
+\newtheorem{teorem}{Teorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{onerme}{Önerme}
+
+\title{\textbf{Sürekli ve Kesikli Colonel Blotto Oyunlarında Kesin Dengeler, En Kötü Durum Sömürülebilirliği ve Pişmanlık Minimizasyonu}\\[0.4em]
+\large Analitik Kanıtlar, Simetri-İndirgenmiş Doğrusal Programlama, CFR+/RM+ Öz-Oyunu\\ve İki Milyon Örneklemli Held-Out Monte Carlo Doğrulaması}
+\author{Teknik Rapor (İngilizce Ana Metinden Tam Çeviri)}
+\date{23 Aralık 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Bu makale, iki oyunculu simetrik \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto (Albay Blotto) oyununu} değişen kulvar (cephe) sayıları ($K$), asker bütçeleri ($S$) ve kazanma kuralları (\emph{kazanılan toplam net kulvar farkı} ile \emph{kulvar çoğunluğuyla maç kazanma}) altında analitik, algoritmik ve deneysel olarak eksiksiz biçimde incelemektedir. İlk olarak, stratejileri kendine karşı beklenen getiri ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) veya elle seçilmiş birkaç rakip üzerinden sınamanın neden \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash dengesini} kanıtlayamayacağını gösteriyor; bunun yerine en yıkıcı \href{https://en.wikipedia.org/wiki/Best_response}{en iyi tepki (best response)} rakibine karşı dayanıklılığı ölçen en kötü durum \textbf{sömürülebilirlik (exploitability)} ölçütünü ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) kuruyoruz. İkinci olarak, üç yaklaşık sürekli örnekleme algoritmasını iki kesin yapıyla denetliyoruz: $K=3$ için \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Şapka-Kutusu} küre izdüşümü üreteci ve genel $K \ge 2$ için blok-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} üreteci. Blok-antipodal yapının toplam kuralında her $K \ge 2$ için ve çoğunluk kuralında $K \in \{3, 4\}$ için tam sıfır sömürülebilirlik sağladığını cebirsel olarak kanıtlarken, $K \ge 5$'te çoğunluk ve toplam dengelerinin tamamen ayrıştığı ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$) keskin bir faz geçişi ortaya koyuyoruz. Üçüncü olarak, tam sayılı asker bütçeleri $S$ için $296.010$ saf stratejiyi $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{bölünüm yörüngesine} sıkıştıran kesin bir \href{https://en.wikipedia.org/wiki/Linear_programming}{Doğrusal Programlama (LP)} çözücüsü ile Poker'i çözen \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} yönteminin normal-form çekirdeği olan \textbf{Regret Matching+ (CFR+ / RM+)} ve \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play} algoritmalarını karşılaştırıyor; RM+'nın tıpkı Poker'de olduğu gibi sömürülebilirliği $2.3 \times 10^{-5}$ seviyesine indirdiğini gösteriyoruz. Tüm sürekli sonuçlar \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse (seçim yanlılığı)} hatasından arındırılmış $2.000.000$ bağımsız örneklemli Held-Out Monte Carlo aramasıyla doğrulanmıştır.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Problemin Matematiksel Tanımı ve Yanlış Nash Testlerinin Analizi}
+% =============================================================================
+
+\subsection{Sürekli ve Kesikli Colonel Blotto Kuralları}
+1921'de \href{https://en.wikipedia.org/wiki/Emile_Borel}{\'Emile Borel} tarafından ortaya atılan ve simetrik sürekli toplam formunda 1950'de Gross ve Wagner tarafından çözülen \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto oyunu}, eşit bütçeli iki oyuncunun kaynaklarını $K$ adet özdeş kulvara (cepheye) eşzamanlı dağıtmasını modeller:
+\begin{itemize}
+  \item \textbf{Sürekli Formülasyon (\texttt{blotto/samplers.py}):} Bütçeler sonsuz bölünebilirdir ve $B = 1$'e normalize edilir. Bir saf tahsis, $(K-1)$ boyutlu \href{https://en.wikipedia.org/wiki/Simplex}{standart simpleks} $\Delta_K = \{x \in \mathbb{R}_{\ge 0}^K : \sum_{i=1}^K x_i = 1\}$ üzerindeki bir noktadır. Karma strateji $\sigma$, $\Delta_K$ üzerinde bir olasılık dağılımıdır.
+  \item \textbf{Kesikli Formülasyon (\texttt{blotto/discrete.py}):} Her oyuncu bölünemeyen $S \in \mathbb{Z}_{>0}$ adet tam sayılı askeri $K$ kulvara dağıtır: $a = (a_1, \dots, a_K) \in \mathbb{Z}_{\ge 0}^K$, $\sum_{i=1}^K a_i = S$. \href{https://en.wikipedia.org/wiki/Stars_and_bars_(combinatorics)}{Yıldızlar ve çubuklar kombinatoriği} uyarınca saf stratejilerin (zayıf \href{https://en.wikipedia.org/wiki/Composition_(combinatorics)}{tam sayı kompozisyonlarının}) sayısı $\binom{S+K-1}{K-1}$ kadardır.
+\end{itemize}
+
+Her kulvar $i \in \{1, \dots, K\}$ üzerinde daha çok asker koyan oyuncu o kulvarı kazanır ($+1$'e karşı $0$ puan), eşitlikte her iki taraf $0.5$ puan alır. Oyuncu 1'in $x$'e karşı $y$ oynadığındaki net kulvar farkı $d(y, x) = s_1 - s_2 = \sum_{i=1}^K \sgn(y_i - x_i)$ olmak üzere iki farklı getiri kuralı incelenir:
+\begin{enumerate}
+  \item \textbf{Çoğunluk Kuralı (\texttt{maj} --- Maç Galibi):} Rakipten daha fazla kulvar kazanan savaşı kazanır ($+1$), daha az kazanan kaybeder ($-1$), eşitlikte skor $0$'dır:
+  \[
+    u_{\text{maj}}(y, x) = \sgn\!\big(d(y, x)\big) \in \{-1, 0, +1\}.
+  \]
+  \item \textbf{Toplam Kuralı (\texttt{add} --- Normalize Kulvar Farkı):} Kazanç, kazanılan net kulvar sayısıyla orantılıdır:
+  \[
+    u_{\text{add}}(y, x) = \frac{d(y, x)}{K} \in [-1, +1].
+  \]
+\end{enumerate}
+
+Her iki oyun da ters-simetri $u(y, x) = -u(x, y)$ koşulunu sağlayan iki oyunculu simetrik bir \href{https://en.wikipedia.org/wiki/Zero-sum_game}{sıfır-toplamlı oyundur}.
+
+\subsection{Neden Kendine Karşı Oynatma ($\mathbb{E}[u(\sigma,\sigma)] = 0$) Hiçbir Şey Kanıtlamaz?}
+Projenin eski betiklerinde (\texttt{legacy/blotto\_hexagon.py}), bir $\sigma$ stratejisinin kendi kopyasına karşı $\mathbb{E}[u(\sigma, \sigma)] \approx 0$ vermesi ve elle seçilmiş üç rakibe (Uniform, Greedy, Extreme) karşı kazanması ``Nash dengesi kanıtı'' sayılmıştı. Bu iki test de matematiksel olarak geçersizdir:
+\begin{itemize}
+  \item Ters-simetri ($u(y,x) = -u(x,y)$) nedeniyle \textbf{her} strateji $\sigma$ --- örneğin tüm askerleri \%100 olasılıkla 1. kulvara yığmak (Taş-Kağıt-Makas'ta her el Taş oynamak) gibi felaket bir strateji bile --- kendine karşı tam olarak $\mathbb{E}_{X,Y \sim \sigma}[u(Y, X)] = 0$ verir.
+  \item Sabit birkaç naif rakibi yenmek ise yalnızca o rakiplere karşı üstünlüğü gösterir; zeki ve uyarlanabilir bir rakibe karşı bağışıklık kanıtlamaz.
+\end{itemize}
+
+\subsection{Gerçek Ölçüt: En Çok Sömüren Rakibe Karşı Dayanıklılık}
+\href{https://en.wikipedia.org/wiki/Minimax_theorem}{Von Neumann Minimax Teoremi} gereği her simetrik sıfır-toplamlı oyunun değeri $0$'dır. Bir $\sigma$ stratejisinin simetrik \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash dengesi} $(\sigma, \sigma)$ oluşturması için gerek ve yeter şart, \textbf{$\sigma$ dağılımını önceden tamamen bilen her şeye vakıf bir rakibin tüm uzaydaki en yıkıcı karşı stratejiyi hesapladığında bile pozitif beklenen kazanç elde edememesidir}. Bu en kötü durum açığına $\sigma$'nın \textbf{sömürülebilirliği (exploitability)} denir:
+\[
+  \expl(\sigma) = \sup_{y \in \Delta_K} \mathbb{E}_{X \sim \sigma}\big[u(y, X)\big].
+\]
+Herhangi bir karma karşı-tepki saf tepkilerin konveks birleşimi olduğundan, supremumu saf tahsisler $y$ üzerinden almak kesindir:
+\begin{itemize}
+  \item $\expl(\sigma) > 0 \implies$ \href{https://en.wikipedia.org/wiki/Best_response}{en iyi tepki} $y^*$ hamlesini oynayan rakip uzun vadede maç başına $+\expl(\sigma)$ puan sömürür ($\sigma$ \textbf{sömürülebilirdir}, Nash değildir).
+  \item $\expl(\sigma) = 0 \implies$ $\sigma$, olası \emph{hiçbir} saf veya karma rakip tarafından sömürülemez ($\sigma$ \textbf{kesin Nash dengesidir}).
+\end{itemize}
+
+% =============================================================================
+\section{Uygulanan Algoritmalar ve Neden Nash Dengesine Ulaştıkları (veya Ulaşamadıkları)}
+% =============================================================================
+
+Kod tabanımız (\texttt{blotto/}, \texttt{tests/test\_blotto.py} içindeki 29 otomatik birim testiyle doğrulanmıştır) toplam on farklı örnekleme, optimizasyon, öğrenme ve istatistiksel doğrulama tekniği içerir.
+
+\subsection{Sürekli Strateji Üreteçleri (\texttt{blotto/samplers.py})}
+
+\paragraph{1. \texttt{hexagon\_rejection} (Eski 2B Düzgün Altıgen Ret Örneklemesi):}
+Üstel rastgele değişkenleri normalize ederek 2-simpleks $\Delta_3$ üzerinden düzgün nokta çeker (\href{https://en.wikipedia.org/wiki/Dirichlet_distribution}{$\text{Dirichlet}(1,1,1)$}) ve \href{https://en.wikipedia.org/wiki/Rejection_sampling}{ret örneklemesi (rejection sampling)} ile $x_i \le 2/3$ koşulunu sağlayanları tutar. Geometrik olarak $\Delta_3$ içindeki düzgün altıgenin \emph{2B alanından} eşit olasılıkla nokta seçer.
+\begin{itemize}
+  \item \textbf{Neden Sömürülür?} Altıgen üzerinde 2B düzgün alan yoğunluğu, 1B tek-kulvar marjinallerini düzgün yapmaz! Altıgeni $x_1 = t$ noktasında kestiğinizde kesit uzunluğu $[0, 1/3]$'te $1/3+t$, $[1/3, 2/3]$'te $1-t$ ile orantılıdır ($1/3$'te tepe yapan üçgen ``çadır'' yoğunluğu). Bu yüzden $P(X_1 > 0.5)$ değeri $0.25$ yerine $5/24 \approx 0.208333$ kalır. Bir kulvarı feda edip $y^* = (0.5, 0.5, 0)$ oynayan saldırgan hedeflediği iki kulvarı $19/24$ olasılıkla kazanır ve tam $\mathbf{+1/6 \approx +0.166667}$ sömürülebilirlik yaratır.
+\end{itemize}
+
+\paragraph{2. \texttt{copula\_conditional} (Eski Sıralı Koşullu Üreteç):}
+Rastgele bir koordinata $x_i \sim U[0, 2/3]$ atar, ikinci koordinat $x_j$'yi kalan uygun aralıktan $[\max(0, 1 - x_i - 2/3), \min(2/3, 1 - x_i)]$ düzgün çeker, $x_k = 1 - x_i - x_j$ yapar ve koordinatları rastgele karıştırır.
+\begin{itemize}
+  \item \textbf{Neden Sömürülür?} İlk seçilen koordinat düzgün olsa da ikinci ve üçüncü koordinatlar yine ortaya yığılır. Simetrikleştirme sonrası $P(X_1 > 0.5) = 0.221683 < 0.25$ kalır ve $y^* = (0.5, 0.5, 0)$ saldırganına karşı kesin olarak $\mathbf{+0.113266}$ açık verir.
+\end{itemize}
+
+\paragraph{3. \texttt{gross\_heuristic} (Eski Ağırlıklı Ret Üreteci, $w \propto (L_1 L_2 L_3)^{-1.20}/23$):}
+Altıgendeki çadır yığılmasını düzleştirmek için kesit uzunluklarına bağlı ampirik $(L_1 L_2 L_3)^{-1.20}/23$ ağırlığıyla kabul-ret yapar.
+\begin{itemize}
+  \item \textbf{Neden Hâlâ Nash Değildir?} $1.20$ ve $23$ sabitleri $(0.5, 0.5, 0)$ rakibine karşı elle ayarlandığı için $P(X_1 > 0.5) = 0.248909$ değerine yaklaşır; ancak sayısal \href{https://en.wikipedia.org/wiki/Gaussian_quadrature}{Gauss--Legendre karelemesi} (\texttt{blotto/exact\_k3.py}) yoğunluğun düzleşmek yerine $x_i \approx 0.16$ ve $x_i \approx 0.50$ çukurlarına sahip W-biçimli bir dalga oluşturduğunu ortaya çıkarır. En çok sömüren saldırgan $y^* = (0.4531, 0.4531, 0.0937)$ noktasına kayarak kesin $\mathbf{+0.025691}$ kazanç sızdırır.
+\end{itemize}
+
+\paragraph{4. \texttt{gross\_exact\_k3} ($K=3$ İçin Kesin Archimedes Şapka-Kutusu Küre İzdüşümü):}
+Dört vektörize satırda uygulanmıştır: 3B standart normal vektör $Z \sim \mathcal{N}(0, I_3)$ çekilir, $V = Z / \|Z\|_2$ ile birim küre $S^2$ üzerinde tam düzgün nokta elde edilir ve altıgenin $r = 1/\sqrt{6}$ yarıçaplı iç teğet çemberi üzerine dik izdüşürülür:
+\[
+  X = \frac{1}{3}\mathbf{1} + \frac{1}{\sqrt{6}}\big(V_1 e_1 + V_2 e_2\big),
+\]
+burada $e_1 = (1,-1,0)/\sqrt{2}$ ve $e_2 = (1,1,-2)/\sqrt{6}$, $\{z \in \mathbb{R}^3 : z_1+z_2+z_3 = 0\}$ düzleminin ortonormal tabanıdır.
+\begin{itemize}
+  \item \textbf{En Çok Sömüren Rakibe Karşı Neden \%100 Dayanıklıdır? (Teorem 1--3):}
+  \begin{enumerate}
+    \item \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Şapka-Kutusu Teoremi} gereği birim küre $S^2$ üzerindeki düzgün bir $V$ noktasının $\mathbb{R}^3$'teki \emph{herhangi} bir birim vektörle iç çarpımı kesin olarak $U[-1, 1]$ dağılımına sahiptir. Her kulvar $i \in \{1,2,3\}$ için $e_{1,i}^2 + e_{2,i}^2 = 2/3$ olduğundan $X_i = \frac{1}{3} + \frac{1}{3}U_i$ ($U_i \sim U[-1,1]$) çıkar; yani \textbf{her bir marjinal sıfır hatayla tam $X_i \sim U[0, 2/3]$ olur} ($F(t) = \min(1, \frac{3}{2}t)$) ve $\sum_{i=1}^3 X_i = 1$ özdeş olarak korunur.
+    \item Eşit bütçeli $K=3$ sürekli oyunda $3-0$ süpürme imkânsızdır ($\sum y_i = \sum X_i = 1$ olduğundan üç kulvarda birden $y_i > X_i$ olamaz). Dolayısıyla hemen hemen her yerde $d(y, X) \in \{-1, +1\}$ ve $u_{\text{maj}}(y, X) = d(y, X) = 3\,u_{\text{add}}(y, X)$ olur.
+    \item Beklentinin doğrusallığıyla \emph{herhangi} bir saldırgan $y \in \Delta_3$ için:
+    \[
+      \mathbb{E}\big[u_{\text{maj}}(y, X)\big] = \sum_{i=1}^3 \big(2 F(y_i) - 1\big) = 2\sum_{i=1}^3 \min\!\left(1, \frac{3}{2}y_i\right) - 3 \le 2\sum_{i=1}^3 \frac{3}{2}y_i - 3 = 3(1) - 3 = 0.
+    \]
+  \end{enumerate}
+  $[0, 2/3]^3$ içindeki hiçbir saf strateji $0$'ı aşamaz; tek bir kulvara $2/3$'ten fazla yığan saldırgan ise kesin \textbf{negatif} getiri alır. Kesin sömürülebilirlik $\mathbf{0.000000}$'dır.
+\end{itemize}
+
+\paragraph{5. \texttt{uniform\_marginal\_general} (Genel $K$ İçin Blok-Antipodal Copula):}
+Keyfi $K \ge 2$ için toplamı tam $1$ tutarken her kulvarda kesin $U[0, 2/K]$ marjinali üretir:
+\begin{itemize}
+  \item $K$ çift ise kulvarları $K/2$ adet bağımsız antipodal çifte $(U_m, \, \frac{2}{K} - U_m)$ ayırır ($U_m \sim U[0, 2/K]$, her çiftin toplamı $2/K$, genel toplam $1$).
+  \item $K \ge 3$ tek ise bir adet 3'lü blok $\frac{3}{K}\,\texttt{gross\_exact\_k3}$ (marjinaller $U[0, 2/K]$, toplam $3/K$) ve $(K-3)/2$ adet antipodal çift kurar, ardından tüm $K$ koordinatı rastgele permüte eder.
+  \item \textbf{Neden \texttt{add} Kuralında Her $K$ İçin ve \texttt{maj} Kuralında $K=4$ İçin Nash Dengesine Ulaşır, Fakat $K \ge 5$ \texttt{maj} Kuralında Çöker?}
+  \begin{itemize}
+    \item \emph{Toplam kuralı (tüm $K \ge 2$, Teorem 3):} Beklentinin doğrusallığından $\mathbb{E}[u_{\text{add}}(y, X)] = \frac{1}{K}\sum_{i=1}^K (2\min(1, \frac{K}{2}y_i) - 1) \le \sum_{i=1}^K y_i - 1 = 0$; her $K$ için $\expl_{\text{add}} = 0$'dır.
+    \item \emph{$K = 4$ Çoğunluk kuralı (Teorem 4 --- Kesin Analitik Denge!):} Herhangi bir eşleme $\{1,2\}$, $\{3,4\}$ ve herhangi bir saldırgan $y = (a,b,c,d) \in \Delta_4$ alalım. Genelliği bozmadan $a + b = \frac{1}{2} + \delta$ ve $c + d = \frac{1}{2} - \delta$ ($\delta \in [0, 1/2]$) olsun. Zayıf çift $(c,d)$ üzerinde $0 \le c \le \frac{1}{2} - d \le \frac{1}{2}$ olduğundan saldırgan iki kulvarı birden asla kazanamaz; iki kulvarı birden kaybetmesi ($D_2 = -2$) ise $U_2 \in (c, \frac{1}{2}-d)$ olayına denktir ve olasılığı tam $p_2 = 2\delta$'dır (aksi halde $D_2 = 0$). Güçlü çift $(a,b)$ üzerinde saldırgan iki kulvarı birden kaybedemez ve ikisini birden kazanma ($D_1 = +2$) olasılığı $p_1 = 2\max(0, \min(\frac{1}{2}, a) - \max(0, \frac{1}{2}-b)) \le 2\delta$ ile sınırlıdır. $U_1$ ve $U_2$'nin bağımsızlığından $D = D_1 + D_2 \in \{-2, 0, +2\}$ için:
+    \[
+      \mathbb{E}[\sgn(D)] = p_1(1 - 2\delta) - (1 - p_1)(2\delta) = p_1 - 2\delta \le 0
+    \]
+    elde edilir; ikinci dereceden $-2p_1\delta$ çapraz terimleri özdeş olarak birbirini yok eder! Dolayısıyla $K=4$ çoğunluk oyununda da $\expl_{\text{maj}} = 0$'dır.
+    \item \emph{$K \ge 5$ Çoğunluk kuralı (Kırılma):} $K=5$'te 3'lü blok (bütçe $3/5$) + 2'li blok (bütçe $2/5$) ayrışması nedeniyle $y = (1/3, 1/3, 1/3, 0, 0)$ oynayan saldırgan, $1/3$'lük tahsislerinden ikisi 2'li bloğa düştüğü anda en az bir kulvarı garanti kazanır ($1/3 + 1/3 > 2/5$) ve $\mathbf{+0.0997}$ ($K=7$'de $+0.1371$) sömürü elde eder. Doğrusal olmayan çoğunluk kuralında $K \ge 5$ için 1B düzgün marjinaller tek başına yeterli değildir; belirleyici olan $K$ boyutlu tam \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} yapısıdır.
+  \end{itemize}
+\end{itemize}
+
+\subsection{Kesin Kesikli Çözücü: Yörünge-İndirgenmiş Doğrusal Programlama (\texttt{blotto/discrete.py})}
+Tam sayılı asker bütçesi $S$ için saf strateji sayısı $\binom{S+K-1}{K-1}$ hızla patlar (ör. $K=7, S=21$'de $296.010$ saf tahsis). Ancak oyun kulvar etiketlerinin $S_K$ simetrik grubu altındaki permütasyonlarına göre değişmezdir:
+\begin{itemize}
+  \item \textbf{Kayıpsız Yörünge İndirgemesi (Lemma 3--4):} Kompozisyonları büyükten küçüğe sıralı profillerine (\href{https://en.wikipedia.org/wiki/Group_action#Orbits_and_stabilizers}{permütasyon yörüngeleri} / en çok $K$ parçalı tam sayı bölünümleri) göre gruplamak, $(K=7, S=21)$'deki $296.010$ stratejiyi yalnızca \textbf{436 yörüngeye} sıkıştırır ($679\times$ boyut, $>460.000\times$ matris elemanı kazancı). Minimax denge kümesi konveks ve permütasyona eşdeğişken olduğundan indirgenmiş getiri matrisi $M_{c,r} = \frac{1}{|r|}\sum_{b \in r} u(\text{rep}_c, b)$ \textbf{tam oyundaki sömürülebilirliği birebir korur}: $\max_a (U p_{\text{tam}})_a = \max_c (M p)_c$.
+  \item \textbf{LP Sertifikası:} HiGHS çözücüsüyle $\min_{p \in \Delta_{\text{orb}}, \, t} t \text{ ö.k. } M p \le t\mathbf{1}$ doğrusal programını çözmek, \emph{tüm} saf kompozisyonlara karşı aynı anda kayan nokta hassasiyetinde ($\max_c (M p)_c \le 6.8 \times 10^{-13}$, test edilen 21 oyunun tamamında) sertifikalı kesin minimax dengesini üretir.
+\end{itemize}
+
+\subsection{CFR / CFR+ ve Regret Matching+: Poker'deki Gibi Burada da Nash Dengesine Ulaştırdı mı?}
+Algoritmik oyun teorisinde kritik bir soru şudur: Heads-Up Limit Hold'em Poker'i tam çözen (Bowling vd., \emph{Science} 2015; Tammelin vd., \emph{IJCAI} 2015) ve No-Limit Hold'em'de profesyonel insan oyuncuları yenen (Libratus, Pluribus) \textbf{\href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization (CFR / CFR+)}}, Colonel Blotto oyununda da aynı kesinlikle Nash dengesine ulaştırır mı?
+
+\paragraph{Poker CFR+ ile Bizim Blotto Uygulamamız Arasındaki Kesin Matematiksel İlişki:}
+\begin{enumerate}
+  \item \textbf{Poker Neden Ağaç Gezinmeli CFR+ Gerektirir?} Poker gizli kartlar ve ardışık bahis turları içeren \emph{yaygın-formlu (extensive-form)} bir oyundur (milyonlarca karar düğümü / bilgi kümesi vardır). CFR, oyun ağacındaki toplam pişmanlığı her bilgi kümesindeki yerel \emph{karşı-olgusal (counterfactual) pişmanlıklara} böler ve her bilgi kümesine bağımsız bir \textbf{Regret Matching+} öğrenicisi yerleştirir.
+  \item \textbf{Eşzamanlı Colonel Blotto'da CFR+ Neye Dönüşür?} Standart tek-aşamalı Colonel Blotto eşzamanlı bir \emph{normal-form} oyundur: oyuncular öncesinde hiçbir gözlem yapmadan tek seferde karar verir, yani oyun ağacında \textbf{oyuncu başına yalnızca tek bir bilgi kümesi} vardır! Tek bilgi kümeli bir oyunda \textbf{CFR+, matematiksel olarak birebir Regret Matching+ (\texttt{blotto/discrete.py} içindeki \texttt{regret\_matching\_plus}) algoritmasına indirgenir} (negatif birikimli pişmanlıkların sıfırlanması ve Tammelin vd.\ 2015 doğrusal iterasyon ağırlıklandırması $w_t = t$):
+  \[
+    R_t^+(c) = \max\!\Big(0, \; R_{t-1}^+(c) + (M p_t)_c - p_t^\top M p_t\Big), \qquad
+    p_{t+1}(c) \propto R_t^+(c), \qquad
+    \bar{p}_T = \frac{\sum_{t=1}^T t \, p_t}{\sum_{t=1}^T t}.
+  \]
+  *(Kapsam notu: Biz yörünge matrisi $M$ üzerinde bu kesin normal-form CFR+ / RM+ çekirdeğini kodladık. Tek aşamalı Blotto'nun ağaç derinliği $1$ olduğu için çok düğümlü ağaç CFR'ı gerekmez; ardışık takviyeli veya gizli bütçeli Bayesian Blotto ise tam ağaç CFR+ gerektirir ve \texttt{future\_work/} klasöründe ayrıntılandırılmıştır.)*
+  \item \textbf{RM+ / Tek-Aşamalı CFR+ Neden Nash Yakınsamasını Garanti Eder? (Önerme 5):} $M^\top = -M$ olduğundan her adımda $p_t^\top M p_t = 0$'dır. Dolayısıyla $T$ öz-oyun adımı sonunda dış \href{https://en.wikipedia.org/wiki/Regret_(decision_theory)}{pişmanlık} $R_T^{\text{ext}}$, ortalama stratejinin kesin sömürülebilirliğinin $T$ katına eşittir:
+  \[
+    \expl(\bar{p}_T) = \max_c (M \bar{p}_T)_c = \frac{R_T^{\text{ext}}}{T}.
+  \]
+  Pişmanlık eşleme dış pişmanlığı teorik olarak $O(\sqrt{T})$, doğrusal ortalamalı RM+ altında ise pratikte $O(1)$ mertebesinde sınırladığı için $\expl(\bar{p}_T) \to 0$ çok hızlı gerçekleşir ($\approx O(1/T)$).
+  \item \textbf{Deneysel Sonuç --- Tıpkı Poker'deki Gibi Başarılı, Ancak İki Önemli Nüansla:}
+  \begin{itemize}
+    \item \emph{Yakınsama hızı:} 20.000 öz-oyun adımında RM+ / CFR+ tam oyun sömürülebilirliğini $(K=5, S=20)$'de $\mathbf{2.29 \times 10^{-5}}$, $(K=3, S=20)$'de $\mathbf{4.68 \times 10^{-5}}$ ve $(K=3, S=100)$'de $\mathbf{8.53 \times 10^{-4}}$ seviyesine indirerek klasik \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play}'i \textbf{$10$ ila $180$ kat} geride bırakmıştır.
+    \item \emph{Nüans 1 (Çoklu dengede denge seçimi):} Kesikli oyunun geniş bir Nash denge politopuna sahip olduğu $(K=3, S=100)$ gibi durumlarda LP keskin bir parite-kafesi köşesini seçerken, RM+ politopun iç bölgesindeki pürüzsüz bir dengeye oturur (LP ile marjinal $L_1$ farkı $0.2928$'dir ama ikisinin de sömürülebilirliği $\approx 0$'dır!).
+    \item \emph{Nüans 2 (Kombinatorik ölçek sınırı):} Tıpkı tablosal CFR+'nın soyutlama (abstraction) veya Deep CFR / Double Oracle olmadan ham No-Limit Poker'e doğrudan sığmaması gibi, tablosal RM+ da her adımda $N_{\text{orb}}$ boyutlu vektör günceller. $N_{\text{orb}} \sim 10^4$'e kadar çok hızlıdır; ancak milyonlarca yörüngeli $(K=15, S=200)$ oyunlarda Double Oracle sırt çantası çözücüsüyle birleştirilmelidir.
+  \end{itemize}
+\end{enumerate}
+
+\subsection{Held-Out Monte Carlo En-İyi-Tepki Doğrulaması (\texttt{blotto/mc.py})}
+Kapalı-form integralin bulunmadığı sürekli stratejilerde ($K \ge 4$), $M \approx 10.000$ aday rakip tahsisini tek bir rastgele örneklem $X_A$ üzerinde deneyip $\max_j \hat{u}(y_j, X_A)$ değerini raporlamak ağır \textbf{\href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse (seçim yanlılığı)}} hatası üretir ($N=20.000$'de \texttt{gross\_exact\_k3} üzerinde bile $+0.018$ yalancı pozitif sapma çıkar).
+
+\texttt{blotto/mc.py} modülümüz iki aşamalı örneklem ayrımıyla bu yanlılığı tamamen yok eder:
+\begin{enumerate}
+  \item \textbf{Eleme ve Tepe Tırmanma (Örneklem A):} $\sim 10.000 - 12.800$ yapısal + Dirichlet aday sapma $20.000$ çekilişte taranır, en iyi 100 aday $200.000$ çekilişte yeniden puanlanır ve en iyi 20 aday 300 adımlık stokastik tepe tırmanma ile iyileştirilir.
+  \item \textbf{Bağımsız Değerlendirme (Örneklem B, $N = 2.000.000$):} Son 40 finalist aday, hiç görülmemiş $2.000.000$ yeni çekiliş ($\text{SH} \approx 0.0007$) üzerinde ölçülür ve \href{https://en.wikipedia.org/wiki/Bonferroni_correction}{Bonferroni düzeltmeli} $\%95$ tek-taraflı alt güven sınırı $\hat{\mu}_{k^*} - z_{1 - 0.05/40}\,\text{SH}_{k^*}$ raporlanır.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Uygulanan On Yöntemin Sürekli ve Kesikli Uzaylardaki Başarı Karnesi}
+\label{tab:scoreboard}
+\small
+\begin{tabular}{@{}lllp{4.5cm}l@{}}
+\toprule
+\textbf{Yöntem} & \textbf{Uzay} & \textbf{Kural} & \textbf{En Kötü Durum Sömürülebilirliği ($\expl$, Hedef $= 0$)} & \textbf{Karar} \\
+\midrule
+\texttt{hexagon\_rejection} & Sürekli, $K=3$ & \texttt{maj}/\texttt{add} & Kesin: $+0.1667$ (MC: $+0.1656$) & Sömürülebilir \\
+\texttt{copula\_conditional} & Sürekli, $K=3$ & \texttt{maj}/\texttt{add} & Kesin: $+0.1133$ (MC: $+0.1126$) & Sömürülebilir \\
+\texttt{gross\_heuristic} & Sürekli, $K=3$ & \texttt{maj}/\texttt{add} & Kesin: $+0.0257$ (MC: $+0.0255$) & Yaklaşık (Nash değil) \\
+\textbf{\texttt{gross\_exact\_k3}} & Sürekli, $K=3$ & \texttt{maj} \& \texttt{add} & \textbf{Kesin: $0.0000$} (MC: $+0.0014 \pm .0007$) & \textbf{Kesin Nash} \\
+\textbf{\texttt{uniform\_marginal}} & Sürekli, tüm $K$ & \texttt{add} & \textbf{Kesin: $0.0000$} (MC alt sınır $\le 0$) & \textbf{Kesin Nash} \\
+\textbf{\texttt{uniform\_marginal}} & Sürekli, $K=4$ & \texttt{maj} & \textbf{Kesin: $0.0000$} (MC: $+0.0001 \pm .0004$) & \textbf{Kesin Nash (Teo.\ 4)} \\
+\texttt{uniform\_marginal} & Sürekli, $K \ge 5$ & \texttt{maj} & $K=5$: $+0.0997$, $K=7$: $+0.1371$ & Çoğunlukta Çöker \\
+\textbf{Yörünge LP (HiGHS)} & Kesikli, $(K,S)$ & \texttt{maj} \& \texttt{add} & \textbf{$\le 6.8 \times 10^{-13}$} (21 oyun) & \textbf{Kesin Nash} \\
+\textbf{RM+ / 1-Aşama CFR+} & Kesikli, öz-oyun & \texttt{maj} & $\mathbf{2.3 \times 10^{-5} - 8.5 \times 10^{-4}}$ (20k adım) & \textbf{Hızlı Yakınsama} \\
+Fictitious Play (FP) & Kesikli, öz-oyun & \texttt{maj} & $4.1 \times 10^{-3} - 1.0 \times 10^{-2}$ (20k adım) & Yavaş Yakınsama \\
+\texttt{lp\_dithered\_sampler} & Kesikli$\to$Sür. & \texttt{maj} ($K \ge 4$) & $K=4$: $+0.017$, $K=5$: $+0.121$ & Titreşim Sömürülür \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Deneysel Sonuçlar ve Grafiklerin Ayrıntılı Açıklaması (E1--E6)}
+% =============================================================================
+
+\subsection{Deney E1: $K=3$ Sürekli Oyun Denetimi --- Kesin Kareleme vs.\ Held-Out MC}
+
+\begin{table}[H]
+\centering
+\caption{Deney E1 --- Kesin Analitik Sömürülebilirlik vs.\ $N=2.000.000$ Held-Out Monte Carlo ($K=3$)}
+\label{tab:e1}
+\small
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+\textbf{Strateji} & $P(X_1 > 0.5)$ & \textbf{Kesin $\expl_{\text{maj}}$} & \textbf{En Çok Sömüren Rakip $y^*$} & \textbf{Held-Out MC ($N=2\text{M}$)} & \textbf{Bonf.\ \%95 Alt} \\
+\midrule
+\texttt{hexagon\_rejection} & $0.208333$ & $\mathbf{0.166667}$ & $(0.5000, 0.5000, 0.0000)$ & $+0.1656 \pm 0.0007$ & $+0.1635$ \\
+\texttt{copula\_conditional} & $0.221683$ & $\mathbf{0.113266}$ & $(0.5000, 0.5000, 0.0000)$ & $+0.1126 \pm 0.0007$ & $+0.1104$ \\
+\texttt{gross\_heuristic} & $0.248909$ & $\mathbf{0.025691}$ & $(0.4531, 0.4531, 0.0937)$ & $+0.0255 \pm 0.0007$ & $+0.0234$ \\
+\textbf{\texttt{gross\_exact\_k3}} & $\mathbf{0.250000}$ & $\mathbf{0.000000}$ & --- (tüm $y \le 2/3$ için $0$) & $\mathbf{+0.0014 \pm 0.0007}$ & $\mathbf{-0.0007}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{e1_k3_continuous.png}
+  \caption{Deney E1: Dört $K=3$ sürekli üretecin $[0, 2/3]$ üzerindeki tek-kulvar marjinal olasılık yoğunlukları (sol) ve çoğunluk kuralındaki kesin en kötü durum sömürülebilirlikleri (sağ).}
+  \label{fig:e1}
+\end{figure}
+
+\textbf{Şekil \ref{fig:e1} Açıklaması:}
+\begin{itemize}
+  \item \textbf{Sol Panel (Marjinal Yoğunluk):} Sömürülemez bir $K=3$ stratejisi $[0, 2/3]$ boyunca $3/2 = 1.5$ yüksekliğinde tam yatay bir yoğunluk korumalıdır (\textbf{kırmızı düz çizgi: \texttt{gross\_exact\_k3}}). Mavi (\texttt{hexagon\_rejection}) ve turuncu (\texttt{copula\_conditional}) eğriler $x_i = 1/3$'te sivri tepe yaparak $x_i = 0.5$ kesikli çizgisinin sağındaki kuyruğu olasılık kütlesinden mahrum bırakır; böylece $y^* = (0.5, 0.5, 0)$ iki kulvarı yüksek olasılıkla kazanır. Yeşil eğri (\texttt{gross\_heuristic}) uçları aşırı düzeltirken $0.16$ ve $0.48$ civarında çukurlar bırakır; optimizasyon algoritması $y^* = (0.4531, 0.4531, 0.0937)$ noktasında tam bu çukurları vurur.
+  \item \textbf{Sağ Panel (Kesin Sömürülebilirlik):} $y^*$ saldırganının kopardığı kesin beklenen kazancı gösterir; \texttt{gross\_exact\_k3} özdeş olarak $0$'dadır ve Held-Out MC her analitik değeri $\pm 0.0014$ içinde doğrular.
+\end{itemize}
+
+\subsection{Deney E2: Kesikli $(K, S)$ LP Çözümleri, Parite Kafesleri ve Tavan Delinmesi}
+
+\begin{table}[H]
+\centering
+\caption{Deney E2 --- Seçilmiş Kesin Yörünge-İndirgenmiş LP Çözümleri ($\expl \le 6.8 \times 10^{-13}$)}
+\label{tab:e2}
+\small
+\begin{tabular}{@{}rrrrccrrr@{}}
+\toprule
+$K$ & $S$ & \textbf{Saf Dizilim} & \textbf{Yörünge} & \textbf{\texttt{maj} Destek} & \textbf{\texttt{maj} Maks Asker} & \textbf{\texttt{maj} KS} & \textbf{\texttt{add} KS} & \textbf{\texttt{add}-Optimal İken} \\
+ & & $\binom{S+K-1}{K-1}$ & $N_{\text{orb}}$ & (Yörünge / Saf) & ($\lfloor 2S/K \rfloor$ Tavanı) & vs $U[0,2/K]$ & vs $U[0,2/K]$ & \textbf{Min \texttt{maj} Açığı} \\
+\midrule
+3 & 4   & 15      & 4   & 1 / 3       & 2 (2)   & 0.417 & 0.417 & $0.0000$ \\
+3 & 10  & 66      & 14  & 5 / 21      & 7 (6)   & 0.167 & 0.167 & $0.0000$ \\
+3 & 20  & 231     & 44  & 9 / 54      & 13 (13) & 0.106 & 0.106 & $0.0000$ \\
+3 & 50  & 1.326   & 234 & 25 / 147    & 33 (33) & 0.029 & 0.029 & $0.0000$ \\
+3 & 100 & 5.151   & 884 & 62 / 348    & 67 (66) & \textbf{0.020} & \textbf{0.020} & $0.0000$ \\
+\midrule
+4 & 8   & 165     & 15  & 3 / 42      & 4 (4)   & 0.275 & 0.250 & $0.0000$ \\
+4 & 20  & 1.771   & 108 & 28 / 516    & 10 (10) & 0.079 & 0.091 & $0.0000$ \\
+4 & 40  & 12.341  & 632 & 161 / 3.124 & 20 (20) & \textbf{0.046} & \textbf{0.057} & $0.0000$ \\
+\midrule
+5 & 10  & 1.001   & 30  & 1 / 120     & 4 (4)   & 0.200 & 0.207 & $0.0000$ \\
+5 & 15  & 3.876   & 84  & 6 / 350     & 6 (6)   & 0.196 & 0.150 & $\mathbf{+0.0015}$ \\
+5 & 20  & 10.626  & 192 & 17 / 761    & 8 (8)   & 0.150 & 0.133 & $\mathbf{+0.0029}$ \\
+5 & 30  & 46.376  & 674 & 47 / 2.786  & \textbf{13} (12) & 0.114 & 0.097 & $\mathbf{+0.0043}$ \\
+\midrule
+7 & 14  & 38.760  & 105 & 5 / 841     & 4 (4)   & 0.205 & 0.190 & $\mathbf{+0.0010}$ \\
+7 & 21  & 296.010 & 436 & 7 / 3.850   & 6 (6)   & 0.202 & 0.200 & $\mathbf{+0.0042}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{e2_discrete_marginals.png}
+  \caption{Deney E2: $(K=3, S=100)$, $(K=5, S=30)$ ve $(K=7, S=21)$ oyunlarında çoğunluk (mavi) ve toplam (turuncu) kuralları altında kesin kesikli LP dengelerinin tek-kulvar olasılık kütle fonksiyonları $P(X_1 = v)$.}
+  \label{fig:e2}
+\end{figure}
+
+\textbf{Şekil \ref{fig:e2} Açıklaması:}
+\begin{itemize}
+  \item \textbf{Testere Dişli Çift--Tek Parite Kafesi:} LP dengesi $\{0, \dots, \lfloor 2S/K \rfloor\}$ tam sayılarına düz olasılık (kesikli yatay çizgi) vermek yerine \emph{çift} asker sayılarına \emph{tek} sayılardan $2$ ila $3$ kat daha yüksek olasılık atar (tam sayılı eşitlik aritmetiğinden doğan Hart 2008 altıgen kafes yapısı). Testere dişli PMF'ye rağmen kümülatif dağılım $O(1/S)$ hızıyla sürekli $U[0, 2/K]$ dağılımına yakınsar (\href{https://en.wikipedia.org/wiki/Kolmogorov-Smirnov_test}{KS mesafesi} $S=4$'te $0.417$'den $S=100$'de $0.020$'ye iner).
+  \item \textbf{$2S/K$ Tavanının Delinmesi ($K=5, S=30$, Orta Panel):} Toplam kuralında (turuncu) destek tam $2S/K = 12$'de biterken, çoğunluk kuralında (mavi) $v = 13 > 12$ noktasında pozitif olasılık belirir! Ayrıca \hyperref[tab:e2]{Tablo \ref{tab:e2}}'nin son sütunu $K \ge 5$ için \textbf{hiçbir toplam dengesinin çoğunluk dengesi olmadığını} ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$) kesin LP ile kanıtlar.
+\end{itemize}
+
+\subsection{Deney E3: Öz-Oyun Öğrenme Dinamikleri (RM+/CFR+ vs.\ Fictitious Play)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e3_learning.png}
+  \caption{Deney E3: 20.000 öz-oyun iterasyonu boyunca Regret Matching+ / 1-aşamalı CFR+ (düz eğriler) ve Fictitious Play (kesikli eğriler) için zaman-ortalamalı stratejinin kesin tam-oyun sömürülebilirliği (log--log eksen).}
+  \label{fig:e3}
+\end{figure}
+
+\textbf{Şekil \ref{fig:e3} Açıklaması:}
+Dört düz eğrinin tamamı (doğrusal ortalamalı RM+) dik bir eğimle $10^{-4} - 2.3 \times 10^{-5}$ bandına inerken, kesikli eğriler (Fictitious Play) daha sığ olan $O(T^{-1/2})$ eğimiyle $10^{-2} - 4 \times 10^{-3}$ bandında kalır. $(K=3, S=100)$ oyununda RM+ $\expl = 8.53 \times 10^{-4}$ değerine ulaşırken 1B marjinalinin LP köşe marjinalinden $L_1 = 0.2928$ farklı olması ($(K=5, S=20)$'de ise yalnızca $0.0010$ fark çıkması) doğrudan Deney E4 tarafından açıklanmaktadır.
+
+\subsection{Deney E4, E5 ve E6: Dengenin Çoğulluğu ve $K \ge 5$ Faz Geçişi}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{e4_e5_uniqueness_and_phase.png}
+  \caption{Sol (Deney E4): Simetrik Nash denge politopu $\{p : M p \le 0\}$ üzerinde $P(X_1 = v)$ olasılığının kesin LP minimum--maksimum aralığı. Sağ (Deney E5 \& E6): Kulvar sayısı $K: 3 \to 7$ büyürken Held-Out Monte Carlo ($N=2.000.000$) en kötü durum sömürülebilirliği.}
+  \label{fig:e4e5}
+\end{figure}
+
+\textbf{Şekil \ref{fig:e4e5} Açıklaması:}
+\begin{itemize}
+  \item \textbf{Sol Panel (Kesikli Blotto'da Neden Tek Bir Sabit Çözüm Yoktur?):} $(K=3, S=12, \text{maj})$ oyununda $\{p : M p \le 0\}$ denge politopu üzerinde $\min/\max P(X_1 = v)$ çözüldüğünde $1/6 \approx 0.1667$ genişliğinde uzun mavi dikey çubuklar çıkar: tek asker sayıları $0$ olasılık da alabilir (LP'nin seçtiği kafes köşesi), $1/6$'ya kadar pozitif olasılık da alabilir (RM+'nın seçtiği pürüzsüz iç denge). Buna karşılık $(K=5, S=15, \text{maj})$ oyununda (kırmızı noktalar) çoğunluk kısıtı marjinal aralığını $0.0051$'e sıkıştırır.
+  \item \textbf{Sağ Panel ($K=4$ Kesin Çoğunluk Dengesi vs.\ $K \ge 5$ Faz Geçişi ve Titreşim Hatası):}
+  \begin{itemize}
+    \item \emph{Yeşil çubuklar (E5, \texttt{add}):} Tüm $K \in \{3,4,5,7\}$ için $0$ ile ayırt edilemez (Teorem 3).
+    \item \emph{Turuncu çubuklar (E5, \texttt{maj}):} $K=3$ ve \textbf{$K=4$'te sıfırdır} ($+0.0001 \pm 0.0004$, Bonferroni alt sınırı $-0.0010$, Teorem 4), ardından $K=5$'te $\mathbf{+0.0997}$ ve $K=7$'de $\mathbf{+0.1371}$ değerine sıçrar.
+    \item \emph{Mor çubuklar (E6, LP + $U[0,1]$ \href{https://en.wikipedia.org/wiki/Dither}{titreşim / dithering}):} Kesikli LP dengesini $x_i = (a_i + u_i)/(S + \sum_j u_j)$ ($u_i \sim U[0,1]$) ile sürekli simplekse taşımak $(4,40)$'ta $+0.0172$, $(5,30)$'da $+0.1207$ ve $(7,21)$'de $+0.2762$ sömürülür. Pozitif gürültü kasıtlı sıfır kulvarlarını ($a_i=0$) küçük kırıntılara şişirirken tepe tahsisleri $2/K$'nın altına büzer; sürekli saldırgan $\approx 0.03$'lük ucuz tekliflerle şişmiş sıfırları süpürüp artan bütçeyle daralmış tepeyi ezer!
+  \end{itemize}
+\end{itemize}
+
+% =============================================================================
+\section{Sentez: Colonel Blotto Nash Dengesinin Altı Davranış Yasası}
+% =============================================================================
+
+\begin{enumerate}
+  \item \textbf{Hiçbir Saf Strateji Ayakta Kalamaz:} Önemsiz dejenere uçlar dışında deterministik tahsisler $\%100$ sömürülür; denge doğası gereği rastgeledir.
+  \item \textbf{Ortalamanın İki Katı ($2B/K$) Tavanı:} Sürekli toplam oyununda (ve $K \in \{3,4\}$ çoğunluk oyununda) optimal komutan hiçbir cepheye ortalamanın iki katından ($2B/K$) fazla kaynak yatırmaz ve kütleyi $[0, 2B/K]$ üzerinde düzgün yayar.
+  \item \textbf{Güçlü Negatif Ortak Bağımlılık (Copula):} Toplamlarına bölünmüş bağımsız rastgele ağırlıklar ($\text{Dirichlet}(1,\dots,1)$) $1/K$ etrafında yığılır ve ağır kaybeder. Denge, bir cephedeki yüklenmeyi diğer cephedeki fedayla dengeleyen sıkı negatif korelasyon (küre izdüşümü veya antipodal çiftler) gerektirir.
+  \item \textbf{Politop Çoğulluğu ve Parite Kafesleri:} Sonlu-$S$ dengeleri, uç köşelerinde $2:1$ çift--tek salınımı sergileyen konveks bir politop oluşturur ve CDF bazında $O(1/S)$ hızıyla $U[0, 2/K]$'ya yakınsar.
+  \item \textbf{$K \ge 5$ Çoğunluk Faz Geçişi:} Beş cepheden itibaren beklenen cephe sayısını maksimize etmek (\texttt{add}) ile savaşı kazanma olasılığını maksimize etmek (\texttt{maj}) tamamen ayrık stratejiler gerektirir ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$).
+  \item \textbf{RM+/CFR+ Öz-Oyunuyla Öğrenilebilirlik:} Kapalı analitik formül olmadığında bile normal-form CFR+ (Regret Matching+), test edilen tüm kesikli $(K, S)$ rejimlerinde sömürülemez stratejilere güvenilir biçimde yakınsar.
+\end{enumerate}
+
+*(İleride test edilebilecek somut araştırma yönlerini --- $O(KS^2)$ dinamik programlama sırt çantalı Double Oracle, sıfır-koruyucu sürekli $K \ge 5$ çoğunluk üreteçleri, asimetrik bütçeler ve ardışık/Bayesian Blotto için ağaç-gezinmeli CFR+ --- ayrıntılandıran eşlikçi dökümanlar \texttt{future\_work/} klasöründe ayrıca sunulmuştur.)*
+
+% =============================================================================
+\section*{Kaynaklar}
+% =============================================================================
+\begin{enumerate}
+  \item Borel, \'E. (1921). \emph{La th\'eorie du jeu et les \'equations int\'egrales \`a noyau sym\'etrique}. Comptes Rendus de l'Acad\'emie des Sciences, 173, 1304--1308.
+  \item Gross, O., \& Wagner, R. (1950). \emph{A Continuous Colonel Blotto Game}. RAND Corporation Research Memorandum RM-408 / RM-424.
+  \item Roberson, B. (2006). \emph{The Colonel Blotto Game}. Economic Theory, 29(1), 1--24.
+  \item Hart, S. (2008). \emph{Discrete Colonel Blotto and General Lotto Games}. International Journal of Game Theory, 36(3--4), 441--460.
+  \item Bowling, M., Burch, N., Johanson, M., \& Tammelin, O. (2015). \emph{Heads-up limit hold'em poker is solved}. Science, 347(6218), 145--149.
+  \item Tammelin, O., Burch, N., Johanson, M., \& Bowling, M. (2015). \emph{Solving Heads-Up Limit Texas Hold'em} (CFR+ ve Regret Matching+). Proceedings of IJCAI, 645--652.
+\end{enumerate}
+
+\end{document}

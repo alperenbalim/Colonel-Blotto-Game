@@ -1,0 +1,374 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\graphicspath{{../results/}{results/}{./}}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  urlcolor=blue!65!black,
+  citecolor=blue!65!black,
+  pdftitle={Exact Equilibria, Worst-Case Exploitability, and Regret Minimization in Colonel Blotto Games},
+  pdfauthor={Colonel Blotto Research Project}
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\DeclareMathOperator{\expl}{expl}
+\DeclareMathOperator{\sgn}{sign}
+\DeclareMathOperator{\Eq}{Eq}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\title{\textbf{Exact Equilibria, Worst-Case Exploitability, and Regret Minimization in Continuous and Discrete Colonel Blotto Games}\\[0.4em]
+\large Analytical Proofs, Symmetry-Reduced Linear Programming, CFR+/RM+ Self-Play,\\and Two-Million-Sample Held-Out Monte Carlo Verification}
+\author{Technical Report}
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper presents a complete analytical, algorithmic, and empirical investigation of the symmetric two-player \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto game} across varying numbers of battlefields ($K$), troop budgets ($S$), and victory rules (\emph{additive battlefield difference} versus \emph{majority-of-battlefields victory}). First, we demonstrate why evaluating strategies via symmetric self-play payoffs ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) or hand-picked opponents fails to certify a \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash equilibrium}, replacing those tests with worst-case \textbf{exploitability} ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) against the most adversarial \href{https://en.wikipedia.org/wiki/Best_response}{best response}. Second, we audit three heuristic continuous samplers against two exact constructions: an \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Hat-Box} sphere-projection sampler for $K=3$ and a block-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} sampler for general $K \ge 2$. We prove algebraically that the block-antipodal construction achieves exact zero exploitability under additive payoffs for all $K \ge 2$ and under majority payoffs for $K \in \{3, 4\}$, while undergoing a sharp phase transition at $K \ge 5$ where majority-rule equilibria diverge strictly from additive equilibria ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$). Third, for discrete troop budgets $S$, we implement an exact orbit-reduced \href{https://en.wikipedia.org/wiki/Linear_programming}{Linear Programming (LP)} solver (compressing up to $296{,}010$ pure strategies into $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{partition orbits}) alongside the normal-form core of \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} (\textbf{Regret Matching+ / CFR+}) and \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play}, showing how RM+ reaches worst-case exploitability down to $2.3 \times 10^{-5}$ just as CFR+ does in Poker. All continuous claims are cross-checked with a $2{,}000{,}000$-sample held-out Monte Carlo best-response search immune to the \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Problem Formulation and Why Naive Nash Tests Fail}
+% =============================================================================
+
+\subsection{Continuous and Discrete Colonel Blotto Rules}
+The \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto game} (introduced by \href{https://en.wikipedia.org/wiki/Emile_Borel}{\'Emile Borel} in 1921 and solved in its symmetric continuous additive form by Gross and Wagner in 1950) models two players who simultaneously distribute equal budgets across $K$ homogeneous battlefields:
+\begin{itemize}
+  \item \textbf{Continuous Formulation (\texttt{blotto/samplers.py}):} Budgets are infinitely divisible and normalized to $B = 1$. A pure allocation is a point on the $(K-1)$-dimensional \href{https://en.wikipedia.org/wiki/Simplex}{standard simplex} $\Delta_K = \{x \in \mathbb{R}_{\ge 0}^K : \sum_{i=1}^K x_i = 1\}$. A mixed strategy $\sigma$ is a probability distribution over $\Delta_K$.
+  \item \textbf{Discrete Formulation (\texttt{blotto/discrete.py}):} Each player distributes $S \in \mathbb{Z}_{>0}$ indivisible integer troops across $K$ battlefields: $a = (a_1, \dots, a_K) \in \mathbb{Z}_{\ge 0}^K$ with $\sum_{i=1}^K a_i = S$. By \href{https://en.wikipedia.org/wiki/Stars_and_bars_(combinatorics)}{stars-and-bars combinatorics}, the number of pure strategies (weak \href{https://en.wikipedia.org/wiki/Composition_(combinatorics)}{compositions}) is $\binom{S+K-1}{K-1}$.
+\end{itemize}
+
+On each battlefield $i \in \{1, \dots, K\}$, the player assigning strictly more troops wins the battlefield ($+1$ point to $0$), while a tie awards $0.5$ points to each side. Let $d(y, x) = s_1 - s_2 = \sum_{i=1}^K \sgn(y_i - x_i)$ denote Player 1's net battlefield margin when playing $y$ against $x$. Two distinct payoff rules appear in the literature:
+\begin{enumerate}
+  \item \textbf{Majority Rule (\texttt{maj} --- Match Winner):} Winning more battlefields than the opponent wins the war ($+1$), losing more loses the war ($-1$), and tying yields $0$:
+  \[
+    u_{\text{maj}}(y, x) = \sgn\!\big(d(y, x)\big) \in \{-1, 0, +1\}.
+  \]
+  \item \textbf{Additive Rule (\texttt{add} --- Normalized Battlefield Margin):} Payoff is proportional to the net number of battlefields won:
+  \[
+    u_{\text{add}}(y, x) = \frac{d(y, x)}{K} \in [-1, +1].
+  \]
+\end{enumerate}
+
+Both formulations define a symmetric two-player \href{https://en.wikipedia.org/wiki/Zero-sum_game}{zero-sum game} satisfying skew-symmetry $u(y, x) = -u(x, y)$.
+
+\subsection{Why Self-Play Payoff ($\mathbb{E}[u(\sigma,\sigma)] = 0$) Proves Nothing}
+In the initial legacy scripts (\texttt{legacy/blotto\_hexagon.py}), a strategy $\sigma$ was judged to be a Nash equilibrium because playing $\sigma$ against an identical copy of $\sigma$ yielded $\mathbb{E}[u(\sigma, \sigma)] \approx 0$, and because $\sigma$ achieved positive payoffs against three hand-picked opponents (Uniform, Greedy, Extreme).
+
+Both tests are mathematically invalid:
+\begin{itemize}
+  \item By skew-symmetry $u(y,x) = -u(x,y)$, \textbf{every} strategy $\sigma$ --- even a catastrophic deterministic strategy such as putting $100\%$ of troops on Battlefield 1 (analogous to playing ``Rock'' $100\%$ of the time in Rock--Paper--Scissors) --- yields $\mathbb{E}_{X,Y \sim \sigma}[u(Y, X)] = 0$ against itself.
+  \item Beating a fixed list of naive opponents only proves superiority over those specific opponents, not immunity against an intelligent adversary.
+\end{itemize}
+
+\subsection{The True Criterion: Resilience Against the Most Exploitative Adversary}
+By \href{https://en.wikipedia.org/wiki/Minimax_theorem}{von Neumann's Minimax Theorem}, the value of any symmetric zero-sum game is $0$. A strategy $\sigma$ forms a symmetric \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash equilibrium} $(\sigma, \sigma)$ if and only if \textbf{even an omniscient adversary who inspects $\sigma$ in advance and computes the single most damaging counter-strategy in the entire space cannot extract a positive expected payoff}. This worst-case vulnerability is the \textbf{exploitability} of $\sigma$:
+\[
+  \expl(\sigma) = \sup_{y \in \Delta_K} \mathbb{E}_{X \sim \sigma}\big[u(y, X)\big].
+\]
+Because any mixed response is a convex combination of pure responses, taking the supremum over pure allocations $y$ is exact. Thus:
+\begin{itemize}
+  \item $\expl(\sigma) > 0 \implies$ an adversary playing the \href{https://en.wikipedia.org/wiki/Best_response}{best response} $y^*$ systematically extracts $+\expl(\sigma)$ per game in the long run ($\sigma$ is \textbf{exploitable}, not Nash).
+  \item $\expl(\sigma) = 0 \implies$ $\sigma$ is completely unexploitable against \emph{every} pure or mixed adversary ($\sigma$ is an \textbf{exact Nash equilibrium}).
+\end{itemize}
+
+% =============================================================================
+\section{Implemented Algorithms and Why They Reach (or Miss) Nash Equilibrium}
+% =============================================================================
+
+Our codebase (\texttt{blotto/}, verified by 29 automated unit tests in \texttt{tests/test\_blotto.py}) implements ten distinct sampling, optimization, learning, and statistical verification techniques. Below we explain how each technique was implemented, what exact result it reached, and \emph{why} it either resists or succumbs to the worst-case adversary.
+
+\subsection{Continuous Strategy Generators (\texttt{blotto/samplers.py})}
+
+\paragraph{1. \texttt{hexagon\_rejection} (Legacy 2D Uniform Hexagon Rejection Sampling):}
+Draws uniformly from the 2-simplex $\Delta_3$ via normalized exponential variates (\href{https://en.wikipedia.org/wiki/Dirichlet_distribution}{$\text{Dirichlet}(1,1,1)$}) and uses \href{https://en.wikipedia.org/wiki/Rejection_sampling}{rejection sampling} to keep points satisfying $x_i \le 2/3$ for all $i \in \{1,2,3\}$. Geometrically, this samples uniformly by \emph{2D area} over the regular inscribed hexagon inside $\Delta_3$.
+\begin{itemize}
+  \item \textbf{Why it is exploited:} Uniform 2D area density over a hexagon does \emph{not} induce uniform 1D marginal distributions! Slicing the hexagon at coordinate $x_1 = t$ yields cross-sectional length proportional to $1/3 + t$ for $t \in [0, 1/3]$ and $1 - t$ for $t \in [1/3, 2/3]$ (a triangular ``tent'' density peaking at $1/3$). Consequently, $P(X_1 > 0.5) = 5/24 \approx 0.208333$ instead of $0.25$. An attacker who sacrifices one battlefield and plays $y^* = (0.5, 0.5, 0)$ wins each targeted battlefield with probability $19/24$, achieving an exact worst-case exploitability of $\mathbf{+1/6 \approx +0.166667}$.
+\end{itemize}
+
+\paragraph{2. \texttt{copula\_conditional} (Legacy Sequential Conditional Sampler):}
+Picks a random coordinate $x_i \sim U[0, 2/3]$, draws $x_j$ uniformly from the remaining feasible interval $[\max(0, 1 - x_i - 2/3), \min(2/3, 1 - x_i)]$, sets $x_k = 1 - x_i - x_j$, and randomly permutes coordinates.
+\begin{itemize}
+  \item \textbf{Why it is exploited:} While the first chosen coordinate is uniform on $[0, 2/3]$, the second and third coordinates remain mid-heavy. After symmetrization, $P(X_1 > 0.5) = 0.221683 < 0.25$, leaving an exact exploitability of $\mathbf{+0.113266}$ against $y^* = (0.5, 0.5, 0)$.
+\end{itemize}
+
+\paragraph{3. \texttt{gross\_heuristic} (Legacy Re-Weighted Rejection Sampler, $w \propto (L_1 L_2 L_3)^{-1.20}/23$):}
+Attempts to flatten the hexagon's tent marginal by accepting hexagon samples with empirical weight $(L_1 L_2 L_3)^{-1.20}/23$, where $L_i$ is the slice length at $x_i$.
+\begin{itemize}
+  \item \textbf{Why it still misses Nash:} The constants $1.20$ and $23$ were hand-tuned against $(0.5, 0.5, 0)$, bringing $P(X_1 > 0.5)$ close to $0.25$ ($0.248909$). However, numerical \href{https://en.wikipedia.org/wiki/Gaussian_quadrature}{Gauss--Legendre quadrature} (\texttt{blotto/exact\_k3.py}) reveals a W-shaped density wave with troughs around $x_i \approx 0.16$ and $x_i \approx 0.50$. The worst-case attacker shifts slightly inward to $y^* = (0.4531, 0.4531, 0.0937)$ and extracts an exact exploitability of $\mathbf{+0.025691}$.
+\end{itemize}
+
+\paragraph{4. \texttt{gross\_exact\_k3} (Exact Archimedes Hat-Box Sphere Projection for $K=3$):}
+Implemented in four vectorized lines: draw a standard 3D Gaussian vector $Z \sim \mathcal{N}(0, I_3)$, normalize $V = Z / \|Z\|_2$ so $V$ is uniform on the unit sphere $S^2$, and project onto the plane $\sum_{i=1}^3 x_i = 1$ inside the hexagon's inscribed circle of radius $r = 1/\sqrt{6}$:
+\[
+  X = \frac{1}{3}\mathbf{1} + \frac{1}{\sqrt{6}}\big(V_1 e_1 + V_2 e_2\big),
+\]
+where $e_1 = (1,-1,0)/\sqrt{2}$ and $e_2 = (1,1,-2)/\sqrt{6}$ form an orthonormal basis of $\{z \in \mathbb{R}^3 : z_1+z_2+z_3 = 0\}$.
+\begin{itemize}
+  \item \textbf{Why it is 100\% immune to the worst-case adversary (Theorems 1--3):}
+  \begin{enumerate}
+    \item By \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes' Hat-Box Theorem}, the inner product of a uniform point $V \in S^2$ with \emph{any} unit vector in $\mathbb{R}^3$ is distributed identically as $U[-1, 1]$. For each coordinate $i \in \{1,2,3\}$, $X_i = \frac{1}{3} + \frac{1}{\sqrt{6}}(V_1 e_{1,i} + V_2 e_{2,i})$, where $e_{1,i}^2 + e_{2,i}^2 = 2/3$. Hence $X_i = \frac{1}{3} + \frac{1}{3}U_i$ with $U_i \sim U[-1, 1]$, meaning \textbf{every marginal is exactly $X_i \sim U[0, 2/3]$} with cumulative distribution $F(t) = \min(1, \frac{3}{2}t)$, while $\sum_{i=1}^3 X_i = 1$ identically.
+    \item For $K=3$ with equal budgets and atomless marginals, $3-0$ sweeps are impossible ($\sum y_i = \sum X_i = 1$ prevents $y_i > X_i$ on all three fields). Thus $d(y, X) \in \{-1, +1\}$ almost surely, so $u_{\text{maj}}(y, X) = d(y, X) = 3\,u_{\text{add}}(y, X)$.
+    \item Taking expectations linearly across the three battlefields gives, for \emph{any} attacker $y \in \Delta_3$:
+    \[
+      \mathbb{E}\big[u_{\text{maj}}(y, X)\big] = \sum_{i=1}^3 \big(2 F(y_i) - 1\big) = 2\sum_{i=1}^3 \min\!\left(1, \frac{3}{2}y_i\right) - 3 \le 2\sum_{i=1}^3 \frac{3}{2}y_i - 3 = 3(1) - 3 = 0.
+    \]
+  \end{enumerate}
+  Every pure strategy $y \in [0, 2/3]^3$ earns \textbf{identically $0$}, and any attacker placing $y_i > 2/3$ on a single battlefield earns strictly \textbf{negative} payoff. Exact exploitability is $\mathbf{0.000000}$.
+\end{itemize}
+
+\paragraph{5. \texttt{uniform\_marginal\_general} (General-$K$ Block-Antipodal Copula):}
+Constructs an exact $U[0, 2/K]$ marginal on every battlefield for arbitrary $K \ge 2$ while keeping $\sum_{i=1}^K X_i = 1$:
+\begin{itemize}
+  \item If $K$ is even, partition the battlefields into $K/2$ independent antipodal pairs $(U_m, \, \frac{2}{K} - U_m)$ with $U_m \sim U[0, 2/K]$ (each pair sums to $2/K$, total sum $= 1$).
+  \item If $K \ge 3$ is odd, assign one 3-field block $\frac{3}{K}\,\texttt{gross\_exact\_k3}$ (marginals $U[0, 2/K]$, sum $3/K$) and $(K-3)/2$ antipodal pairs, then apply a uniform random permutation of all $K$ coordinates.
+  \item \textbf{Why it reaches Nash for all $K$ under \texttt{add} and for $K=4$ under \texttt{maj}, yet fails for $K \ge 5$ under \texttt{maj}:}
+  \begin{itemize}
+    \item \emph{Additive rule (all $K \ge 2$, Theorem 3):} By linearity of expectation, $\mathbb{E}[u_{\text{add}}(y, X)] = \frac{1}{K}\sum_{i=1}^K (2\min(1, \frac{K}{2}y_i) - 1) \le \sum_{i=1}^K y_i - 1 = 0$. Thus $\expl_{\text{add}} = 0$ for every $K$.
+    \item \emph{Majority rule at $K = 4$ (Theorem 4 --- Exact Analytical Equilibrium!):} Fix any pairing $\{1,2\}$ and $\{3,4\}$ and any attacker $y = (a,b,c,d) \in \Delta_4$. Without loss of generality $a + b = \frac{1}{2} + \delta$ and $c + d = \frac{1}{2} - \delta$ for some $\delta \in [0, 1/2]$. On the weaker pair $(c,d)$, $0 \le c \le \frac{1}{2} - d \le \frac{1}{2}$, so the attacker can never win both fields, loses both fields ($D_2 = -2$) iff $U_2 \in (c, \frac{1}{2}-d)$ which has exact probability $p_2 = 2\delta$, and splits $1-1$ ($D_2 = 0$) otherwise. On the stronger pair $(a,b)$, the attacker never loses both fields and wins both ($D_1 = +2$) with probability $p_1 = 2\max(0, \min(\frac{1}{2}, a) - \max(0, \frac{1}{2}-b)) \le 2\delta$. By independence of $U_1$ and $U_2$, $D = D_1 + D_2 \in \{-2, 0, +2\}$ satisfies:
+    \[
+      \mathbb{E}[\sgn(D)] = p_1(1 - 2\delta) - (1 - p_1)(2\delta) = p_1 - 2\delta \le 0,
+    \]
+    because the quadratic cross-terms $-2p_1\delta$ cancel identically! Hence $\expl_{\text{maj}} = 0$ at $K=4$.
+    \item \emph{Majority rule at $K \ge 5$ (Breakdown):} At $K=5$, the decomposition into a 3-block (budget $3/5$) and a 2-block (budget $2/5$) allows an attacker playing $y = (1/3, 1/3, 1/3, 0, 0)$ to guarantee winning at least one battlefield whenever two of its $1/3$ allocations land on the 2-block ($1/3 + 1/3 > 2/5$), extracting $\mathbf{+0.0997}$ ($+0.1371$ at $K=7$). Under nonlinear majority payoffs for $K \ge 5$, 1D uniform marginals are no longer sufficient; the full $K$-dimensional \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} determines exploitability.
+  \end{itemize}
+\end{itemize}
+
+\subsection{Exact Discrete Solver: Orbit-Reduced Linear Programming (\texttt{blotto/discrete.py})}
+For integer troops $S$, the pure strategy space $\binom{S+K-1}{K-1}$ grows rapidly (e.g., $296{,}010$ pure allocations at $K=7, S=21$). However, the game is invariant under the symmetric group $S_K$ permuting battlefield labels:
+\begin{itemize}
+  \item \textbf{Exact Orbit Reduction (Lemmas 3--4):} Grouping compositions by their sorted non-increasing profiles (\href{https://en.wikipedia.org/wiki/Group_action#Orbits_and_stabilizers}{permutation orbits} / integer partitions into at most $K$ parts) compresses $296{,}010$ strategies at $(K=7, S=21)$ into just \textbf{436 orbits} (a $679\times$ reduction, and $>460{,}000\times$ reduction in matrix entries). Because the set of minimax equilibria is convex and permutation-equivariant, averaging any equilibrium over $S_K$ yields an orbit-uniform equilibrium, and the reduced payoff matrix $M_{c,r} = \frac{1}{|r|}\sum_{b \in r} u(\text{rep}_c, b)$ preserves \textbf{exact full-game exploitability}: $\max_{a} (U p_{\text{full}})_a = \max_c (M p)_c$.
+  \item \textbf{LP Certificate:} Solving $\min_{p \in \Delta_{\text{orb}}, \, t} t$ subject to $M p \le t\mathbf{1}$ via the HiGHS simplex/interior-point solver yields an exact minimax strategy certified across \emph{all} pure compositions simultaneously to floating-point precision ($\max_c (M p)_c \le 6.8 \times 10^{-13}$ across all 21 tested games).
+\end{itemize}
+
+\subsection{CFR / CFR+ vs.\ Regret Matching+: Did It Work Here Like in Poker?}
+A central question in algorithmic game theory is whether \textbf{\href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization (CFR / CFR+)}}, famous for solving Heads-Up Limit Hold'em Poker (Bowling et al., \emph{Science} 2015; Tammelin et al., \emph{IJCAI} 2015) and defeating human professionals in No-Limit Hold'em (Libratus, Pluribus), also converges to exact Nash equilibria in Colonel Blotto.
+
+\paragraph{Exact Relationship Between Poker CFR+ and Our Blotto Implementation:}
+\begin{enumerate}
+  \item \textbf{Why Poker Needs Tree-Traversal CFR+:} Poker is an \emph{extensive-form} game with private cards and sequential betting rounds (millions of decision nodes / information sets). CFR decomposes global regret across the game tree into local \emph{counterfactual regrets} and places an independent \textbf{Regret Matching+} learner at every information set.
+  \item \textbf{What CFR+ Becomes in Simultaneous Colonel Blotto:} Standard one-shot Colonel Blotto is a simultaneous \emph{normal-form} game: each player acts once without observing anything beforehand, meaning the game tree has \textbf{exactly one information set per player}. On a single-information-set game, \textbf{CFR+ reduces mathematically 1-to-1 to Regret Matching+ (\texttt{regret\_matching\_plus} in \texttt{blotto/discrete.py})} with positive cumulative regret flooring and linear iteration averaging ($w_t = t$, Tammelin et al.\ 2015):
+  \[
+    R_t^+(c) = \max\!\Big(0, \; R_{t-1}^+(c) + (M p_t)_c - p_t^\top M p_t\Big), \qquad
+    p_{t+1}(c) \propto R_t^+(c), \qquad
+    \bar{p}_T = \frac{\sum_{t=1}^T t \, p_t}{\sum_{t=1}^T t}.
+  \]
+  *(Scope note: We implemented this exact normal-form CFR+ / RM+ algorithm on the orbit matrix $M$. We did not implement multi-node tree CFR because single-stage Blotto has depth $1$; multi-stage sequential Blotto with battlefield reinforcements or private stochastic troop budgets is where full tree CFR+ applies, detailed in \texttt{future\_work/}.)*
+  \item \textbf{Why RM+ / Single-Stage CFR+ Guarantees Nash Convergence Here (Proposition 5):} Because $M^\top = -M$, $p_t^\top M p_t = 0$ at every step. Therefore, after $T$ self-play iterations, the external \href{https://en.wikipedia.org/wiki/Regret_(decision_theory)}{regret} of the learner equals $T$ times the exact exploitability of the average strategy:
+  \[
+    \expl(\bar{p}_T) = \max_c (M \bar{p}_T)_c = \frac{R_T^{\text{ext}}}{T}.
+  \]
+  Because regret matching bounds external regret by $O(\sqrt{T})$ worst-case and near-$O(1)$ empirically under RM+ with linear averaging, $\expl(\bar{p}_T) \to 0$ rapidly ($\approx O(1/T)$ empirically).
+  \item \textbf{Empirical Verdict --- Just Like Poker, With Two Important Nuances:}
+  \begin{itemize}
+    \item \emph{Convergence speed:} Across 20,000 self-play iterations, RM+ / CFR+ drove exact full-game exploitability down to $\mathbf{2.29 \times 10^{-5}}$ on $(K=5, S=20)$, $\mathbf{4.68 \times 10^{-5}}$ on $(K=3, S=20)$, and $\mathbf{8.53 \times 10^{-4}}$ on $(K=3, S=100)$ --- outperforming classical \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play} by \textbf{$10\times$ to $180\times$}.
+    \item \emph{Nuance 1 (Equilibrium selection):} When a discrete Blotto game has a wide polytope of multiple Nash equilibria (such as $K=3, S=100$), LP jumps to a sharp parity-lattice corner whereas RM+ lands smoothly in the interior of the polytope ($L_1$ marginal difference $0.2928$, yet both have $\approx 0$ exploitability!).
+    \item \emph{Nuance 2 (Combinatorial scaling limit):} Just as tabular CFR+ cannot run directly on unabstracted No-Limit Hold'em without action abstraction or Deep CFR / Double Oracle, tabular RM+ updates an $N_{\text{orb}}$-vector per step. It is effortless up to $N_{\text{orb}} \sim 10^4$, but for massive $K=15, S=200$ games with millions of orbits, it must be combined with a Double Oracle knapsack best-response solver.
+  \end{itemize}
+\end{enumerate}
+
+\subsection{Held-Out Monte Carlo Best-Response Verification (\texttt{blotto/mc.py})}
+When evaluating continuous strategies where closed-form integration is unavailable ($K \ge 4$), testing $M \approx 10{,}000$ candidate attacker allocations on a single random sample $X_A$ and reporting $\max_j \hat{u}(y_j, X_A)$ suffers severely from the \textbf{\href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse}}: the maximum of $10{,}000$ zero-mean noisy estimates shifts upward by $\sim 3.8\,\text{SE}$ (producing a false $+0.018$ reading on \texttt{gross\_exact\_k3} at $N=20{,}000$).
+
+Our module \texttt{blotto/mc.py} eliminates selection bias completely via a two-sample split:
+\begin{enumerate}
+  \item \textbf{Screening \& Hill-Climbing (Sample A):} Screen $\sim 10{,}000 - 12{,}800$ structured + Dirichlet candidate deviations on $20{,}000$ draws, re-score the top 100 on $200{,}000$ draws, and refine the top 20 candidates via 300 steps of stochastic hill-climbing.
+  \item \textbf{Independent Evaluation (Sample B, $N = 2{,}000{,}000$):} Re-evaluate the 40 finalist deviations on a completely fresh sample of $2{,}000{,}000$ draws ($\text{SE} \approx 0.0007$) and report a \href{https://en.wikipedia.org/wiki/Bonferroni_correction}{Bonferroni-corrected} $95\%$ one-sided lower confidence bound $\hat{\mu}_{k^*} - z_{1 - 0.05/40}\,\text{SE}_{k^*}$. This provides a statistically rigorous \emph{lower bound} on true exploitability (while analytical proofs and LP provide exact zero \emph{upper bounds}).
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Summary Scoreboard of All Ten Implemented Methods Across Continuous and Discrete Domains}
+\label{tab:scoreboard}
+\small
+\begin{tabular}{@{}lllp{4.5cm}l@{}}
+\toprule
+\textbf{Method} & \textbf{Domain} & \textbf{Rule} & \textbf{Worst-Case Exploitability ($\expl$, Target $= 0$)} & \textbf{Verdict} \\
+\midrule
+\texttt{hexagon\_rejection} & Cont., $K=3$ & \texttt{maj}/\texttt{add} & Exact: $+0.1667$ (MC: $+0.1656$) & Exploitable \\
+\texttt{copula\_conditional} & Cont., $K=3$ & \texttt{maj}/\texttt{add} & Exact: $+0.1133$ (MC: $+0.1126$) & Exploitable \\
+\texttt{gross\_heuristic} & Cont., $K=3$ & \texttt{maj}/\texttt{add} & Exact: $+0.0257$ (MC: $+0.0255$) & Approx.\ (Not Nash) \\
+\textbf{\texttt{gross\_exact\_k3}} & Cont., $K=3$ & \texttt{maj} \& \texttt{add} & \textbf{Exact: $0.0000$} (MC: $+0.0014 \pm .0007$) & \textbf{Exact Nash} \\
+\textbf{\texttt{uniform\_marginal}} & Cont., all $K$ & \texttt{add} & \textbf{Exact: $0.0000$} (MC lower bound $\le 0$) & \textbf{Exact Nash} \\
+\textbf{\texttt{uniform\_marginal}} & Cont., $K=4$ & \texttt{maj} & \textbf{Exact: $0.0000$} (MC: $+0.0001 \pm .0004$) & \textbf{Exact Nash (Thm.\ 4)} \\
+\texttt{uniform\_marginal} & Cont., $K \ge 5$ & \texttt{maj} & $K=5$: $+0.0997$, $K=7$: $+0.1371$ & Fails in Majority \\
+\textbf{Orbit-Reduced LP} & Disc., $(K,S)$ & \texttt{maj} \& \texttt{add} & \textbf{$\le 6.8 \times 10^{-13}$} (21 games) & \textbf{Exact Nash} \\
+\textbf{RM+ / 1-Stage CFR+} & Disc., self-play & \texttt{maj} & $\mathbf{2.3 \times 10^{-5} - 8.5 \times 10^{-4}}$ (20k steps) & \textbf{Fast Convergence} \\
+Fictitious Play (FP) & Disc., self-play & \texttt{maj} & $4.1 \times 10^{-3} - 1.0 \times 10^{-2}$ (20k steps) & Slow Convergence \\
+\texttt{lp\_dithered\_sampler} & Disc.$\to$Cont. & \texttt{maj} ($K \ge 4$) & $K=4$: $+0.017$, $K=5$: $+0.121$ & Dithering Exploited \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Experimental Results and Figure-by-Figure Walkthrough (E1--E6)}
+% =============================================================================
+
+\subsection{Experiment E1: $K=3$ Continuous Audit --- Exact Quadrature vs.\ Held-Out MC}
+
+\begin{table}[H]
+\centering
+\caption{Experiment E1 --- Exact Analytical Exploitability vs.\ $N=2{,}000{,}000$ Held-Out Monte Carlo ($K=3$)}
+\label{tab:e1}
+\small
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+\textbf{Strategy} & $P(X_1 > 0.5)$ & \textbf{Exact $\expl_{\text{maj}}$} & \textbf{Worst-Case Attacker $y^*$} & \textbf{Held-Out MC ($N=2\text{M}$)} & \textbf{Bonf.\ 95\% Lower} \\
+\midrule
+\texttt{hexagon\_rejection} & $0.208333$ & $\mathbf{0.166667}$ & $(0.5000, 0.5000, 0.0000)$ & $+0.1656 \pm 0.0007$ & $+0.1635$ \\
+\texttt{copula\_conditional} & $0.221683$ & $\mathbf{0.113266}$ & $(0.5000, 0.5000, 0.0000)$ & $+0.1126 \pm 0.0007$ & $+0.1104$ \\
+\texttt{gross\_heuristic} & $0.248909$ & $\mathbf{0.025691}$ & $(0.4531, 0.4531, 0.0937)$ & $+0.0255 \pm 0.0007$ & $+0.0234$ \\
+\textbf{\texttt{gross\_exact\_k3}} & $\mathbf{0.250000}$ & $\mathbf{0.000000}$ & --- (all $y \le 2/3$ tie at $0$) & $\mathbf{+0.0014 \pm 0.0007}$ & $\mathbf{-0.0007}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{e1_k3_continuous.png}
+  \caption{Experiment E1: Single-battlefield marginal probability densities on $[0, 2/3]$ (left) and exact worst-case majority-rule exploitability (right) across the four $K=3$ continuous samplers.}
+  \label{fig:e1}
+\end{figure}
+
+\textbf{Figure \ref{fig:e1} Explanation:}
+\begin{itemize}
+  \item \textbf{Left Panel (Marginal Density):} An unexploitable $K=3$ strategy must maintain a perfectly flat density of $3/2 = 1.5$ across $[0, 2/3]$ (\textbf{red horizontal line: \texttt{gross\_exact\_k3}}). Both \texttt{hexagon\_rejection} (blue) and \texttt{copula\_conditional} (orange) peak sharply at $x_i = 1/3$, starving the tail above $x_i = 0.5$ (dashed vertical line) of probability mass and allowing $y^* = (0.5, 0.5, 0)$ to win two battlefields reliably. The green curve (\texttt{gross\_heuristic}) over-corrects the endpoints while leaving dips near $0.16$ and $0.48$, which the optimizer exploits at $y^* = (0.4531, 0.4531, 0.0937)$.
+  \item \textbf{Right Panel (Exact Exploitability):} Displays the exact analytical payoff extracted by $y^*$; \texttt{gross\_exact\_k3} sits identically at $0$, and \hyperref[tab:e1]{Table \ref{tab:e1}} confirms that held-out Monte Carlo matches every analytical figure to within $\pm 0.0014$.
+\end{itemize}
+
+\subsection{Experiment E2: Discrete $(K, S)$ LP Solutions, Parity Lattices, and Ceiling Breaches}
+
+\begin{table}[H]
+\centering
+\caption{Experiment E2 --- Representative Exact Orbit-Reduced LP Solutions ($\expl \le 6.8 \times 10^{-13}$)}
+\label{tab:e2}
+\small
+\begin{tabular}{@{}rrrrccrrr@{}}
+\toprule
+$K$ & $S$ & \textbf{Pure Comps} & \textbf{Orbits} & \textbf{\texttt{maj} Support} & \textbf{\texttt{maj} Max Troop} & \textbf{\texttt{maj} KS} & \textbf{\texttt{add} KS} & \textbf{Min \texttt{maj} Expl.\ Given} \\
+ & & $\binom{S+K-1}{K-1}$ & $N_{\text{orb}}$ & (Orbits / Pure) & ($\lfloor 2S/K \rfloor$ Ceiling) & vs $U[0,2/K]$ & vs $U[0,2/K]$ & \textbf{\texttt{add}-Optimality} \\
+\midrule
+3 & 4   & 15      & 4   & 1 / 3       & 2 (2)   & 0.417 & 0.417 & $0.0000$ \\
+3 & 10  & 66      & 14  & 5 / 21      & 7 (6)   & 0.167 & 0.167 & $0.0000$ \\
+3 & 20  & 231     & 44  & 9 / 54      & 13 (13) & 0.106 & 0.106 & $0.0000$ \\
+3 & 50  & 1,326   & 234 & 25 / 147    & 33 (33) & 0.029 & 0.029 & $0.0000$ \\
+3 & 100 & 5,151   & 884 & 62 / 348    & 67 (66) & \textbf{0.020} & \textbf{0.020} & $0.0000$ \\
+\midrule
+4 & 8   & 165     & 15  & 3 / 42      & 4 (4)   & 0.275 & 0.250 & $0.0000$ \\
+4 & 20  & 1,771   & 108 & 28 / 516    & 10 (10) & 0.079 & 0.091 & $0.0000$ \\
+4 & 40  & 12,341  & 632 & 161 / 3,124 & 20 (20) & \textbf{0.046} & \textbf{0.057} & $0.0000$ \\
+\midrule
+5 & 10  & 1,001   & 30  & 1 / 120     & 4 (4)   & 0.200 & 0.207 & $0.0000$ \\
+5 & 15  & 3,876   & 84  & 6 / 350     & 6 (6)   & 0.196 & 0.150 & $\mathbf{+0.0015}$ \\
+5 & 20  & 10,626  & 192 & 17 / 761    & 8 (8)   & 0.150 & 0.133 & $\mathbf{+0.0029}$ \\
+5 & 30  & 46,376  & 674 & 47 / 2,786  & \textbf{13} (12) & 0.114 & 0.097 & $\mathbf{+0.0043}$ \\
+\midrule
+7 & 14  & 38,760  & 105 & 5 / 841     & 4 (4)   & 0.205 & 0.190 & $\mathbf{+0.0010}$ \\
+7 & 21  & 296,010 & 436 & 7 / 3,850   & 6 (6)   & 0.202 & 0.200 & $\mathbf{+0.0042}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{e2_discrete_marginals.png}
+  \caption{Experiment E2: Single-battlefield marginal probability mass functions $P(X_1 = v)$ of the exact discrete LP equilibria for $(K=3, S=100)$, $(K=5, S=30)$, and $(K=7, S=21)$ under majority (blue) and additive (orange) rules.}
+  \label{fig:e2}
+\end{figure}
+
+\textbf{Figure \ref{fig:e2} Explanation:}
+\begin{itemize}
+  \item \textbf{Sawtooth Even--Odd Parity Lattice:} Rather than assigning flat probability $1/(2S/K + 1)$ (dashed horizontal line) to every integer in $\{0, \dots, \lfloor 2S/K \rfloor\}$, the LP equilibrium assigns roughly $2\times$ to $3\times$ higher probability to \emph{even} troop counts than \emph{odd} counts (matching Hart's 2008 discrete hexagonal lattice structure, controlled by integer tie-breaking). Despite the sawtooth PMF, the cumulative distribution converges at rate $O(1/S)$ to $U[0, 2/K]$ (\href{https://en.wikipedia.org/wiki/Kolmogorov-Smirnov_test}{KS distance} drops from $0.417$ at $S=4$ to $0.020$ at $S=100$).
+  \item \textbf{Breaching the $2S/K$ Ceiling ($K=5, S=30$, Middle Panel):} Under additive payoffs (orange), support stops strictly at $2S/K = 12$. Under majority payoffs (blue), positive probability appears at $v = 13 > 12$! Furthermore, the rightmost column of \hyperref[tab:e2]{Table \ref{tab:e2}} solves a joint LP proving that for $K \ge 5$ ($S \ge 15$ at $K=5$; $S \in \{14,21\}$ at $K=7$), \textbf{no additive equilibrium is a majority equilibrium} ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$).
+\end{itemize}
+
+\subsection{Experiment E3: Self-Play Learning Dynamics (RM+/CFR+ vs.\ Fictitious Play)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e3_learning.png}
+  \caption{Experiment E3: Exact full-game exploitability of the time-averaged strategy across 20,000 self-play iterations on log--log axes for Regret Matching+ / 1-stage CFR+ (solid curves) and Fictitious Play (dashed curves).}
+  \label{fig:e3}
+\end{figure}
+
+\textbf{Figure \ref{fig:e3} Explanation:}
+All four solid curves (RM+ with linear averaging) plunge steeply to $10^{-4} - 2.3 \times 10^{-5}$, whereas all four dashed curves (Fictitious Play) decay at the slower $O(T^{-1/2})$ slope around $10^{-2} - 4 \times 10^{-3}$. Notably, on $(K=3, S=100)$ RM+ achieves $\expl = 8.53 \times 10^{-4}$ while its 1D marginal differs from the LP vertex marginal by $L_1 = 0.2928$, whereas on $(K=5, S=20)$ the $L_1$ difference is only $0.0010$ --- directly explained by Experiment E4 below.
+
+\subsection{Experiments E4, E5, and E6: Equilibrium Non-Uniqueness and the $K \ge 5$ Phase Transition}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{e4_e5_uniqueness_and_phase.png}
+  \caption{Left (Experiment E4): Exact LP minimum-to-maximum range of $P(X_1 = v)$ across the entire symmetric Nash equilibrium polytope $\{p : M p \le 0\}$. Right (Experiments E5 \& E6): Held-out Monte Carlo ($N=2{,}000{,}000$) worst-case exploitability as battlefield count $K$ grows from $3$ to $7$.}
+  \label{fig:e4e5}
+\end{figure}
+
+\textbf{Figure \ref{fig:e4e5} Explanation:}
+\begin{itemize}
+  \item \textbf{Left Panel (Why Discrete Blotto Has No Single Fixed Solution at $K=3$):} Optimizing $\min/\max P(X_1 = v)$ over the exact equilibrium polytope $\{p : M p \le 0\}$ shows wide vertical blue intervals of width $1/6 \approx 0.1667$ at $(K=3, S=12, \text{maj})$: odd troop counts can carry $0$ probability (at parity-lattice corners selected by LP) or up to $1/6$ probability (making interior equilibria selected by RM+ smooth). Conversely, at $(K=5, S=15, \text{maj})$ (red dots), the majority constraint squeezes the equilibrium marginal range to just $0.0051$ (versus $0.2667$ under \texttt{add}).
+  \item \textbf{Right Panel ($K=4$ Exact Majority Equilibrium vs.\ $K \ge 5$ Phase Transition and Dithering Failure):}
+  \begin{itemize}
+    \item \emph{Green bars (E5, \texttt{add}):} Indistinguishable from $0$ for all $K \in \{3,4,5,7\}$ (Bonferroni lower bounds all $\le 0$), matching Theorem 3.
+    \item \emph{Orange bars (E5, \texttt{maj}):} Zero at $K=3$ and \textbf{zero at $K=4$} ($+0.0001 \pm 0.0004$, Bonferroni lower bound $-0.0010$, matching Theorem 4), then jumping sharply to $\mathbf{+0.0997}$ at $K=5$ and $\mathbf{+0.1371}$ at $K=7$.
+    \item \emph{Purple bars (E6, LP + $U[0,1]$ \href{https://en.wikipedia.org/wiki/Dither}{dithering}):} Mapping discrete LP equilibria $a$ to continuous simplex vectors via $x_i = (a_i + u_i)/(S + \sum_j u_j)$ ($u_i \sim U[0,1]$) is exploited by $+0.0172$ at $(4,40)$, $+0.1207$ at $(5,30)$, and $+0.2762$ at $(7,21)$. Adding positive noise $u_i$ inflates intentional zero allocations ($a_i = 0$) into small positive crumbs while shrinking maximum allocations below $2/K$; a continuous attacker places tiny $\approx 0.03$ bids to sweep the inflated zeros cheaply and uses the saved budget to overpower the compressed top!
+  \end{itemize}
+\end{itemize}
+
+% =============================================================================
+\section{Synthesis: Six Behavioral Laws of Colonel Blotto Equilibria}
+% =============================================================================
+
+\begin{enumerate}
+  \item \textbf{No Pure Strategy Survives:} Apart from trivial degenerate cases, deterministic allocations are $100\%$ exploitable; equilibrium is inherently randomized.
+  \item \textbf{The $2B/K$ Twice-the-Mean Ceiling:} Under continuous additive payoffs (and $K \in \{3,4\}$ majority payoffs), an optimal commander never commits more than twice the battlefield average ($2B/K$) to any single front, spreading marginal mass uniformly over $[0, 2B/K]$.
+  \item \textbf{Strong Negative Joint Dependence (Copula):} Independent random weights normalized by their sum ($\text{Dirichlet}(1,\dots,1)$) concentrate near $1/K$ and lose heavily. Equilibria require tight negative correlation (sphere projections or antipodal pairs) so surges on one front are balanced by sacrifices elsewhere.
+  \item \textbf{Polytope Non-Uniqueness and Parity Lattices:} Finite-$S$ equilibria form a convex polytope whose extreme vertices exhibit $2:1$ even--odd oscillations, converging in CDF to $U[0, 2/K]$ at rate $O(1/S)$.
+  \item \textbf{The $K \ge 5$ Majority Phase Transition:} Starting at five battlefields, maximizing expected battlefields won (\texttt{add}) and maximizing probability of winning the war (\texttt{maj}) require strictly disjoint strategies ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$).
+  \item \textbf{Self-Play Learnability via RM+/CFR+:} Even without analytical formulas, normal-form CFR+ (Regret Matching+) converges reliably to unexploitable discrete strategies across all tested $(K, S)$ regimes.
+\end{enumerate}
+
+*(A dedicated companion document detailing concrete future experiments --- Double Oracle with $O(KS^2)$ dynamic programming knapsacks, zero-preserving continuous $K \ge 5$ majority generators, asymmetric budgets, and tree-traversal CFR+ for sequential/Bayesian Blotto --- is provided separately in the \texttt{future\_work/} directory.)*
+
+% =============================================================================
+\section*{References}
+% =============================================================================
+\begin{enumerate}
+  \item Borel, \'E. (1921). \emph{La th\'eorie du jeu et les \'equations int\'egrales \`a noyau sym\'etrique}. Comptes Rendus de l'Acad\'emie des Sciences, 173, 1304--1308.
+  \item Gross, O., \& Wagner, R. (1950). \emph{A Continuous Colonel Blotto Game}. RAND Corporation Research Memorandum RM-408 / RM-424.
+  \item Roberson, B. (2006). \emph{The Colonel Blotto Game}. Economic Theory, 29(1), 1--24.
+  \item Hart, S. (2008). \emph{Discrete Colonel Blotto and General Lotto Games}. International Journal of Game Theory, 36(3--4), 441--460.
+  \item Bowling, M., Burch, N., Johanson, M., \& Tammelin, O. (2015). \emph{Heads-up limit hold'em poker is solved}. Science, 347(6218), 145--149.
+  \item Tammelin, O., Burch, N., Johanson, M., \& Bowling, M. (2015). \emph{Solving Heads-Up Limit Texas Hold'em} (CFR+ and Regret Matching+). Proceedings of IJCAI, 645--652.
+\end{enumerate}
+
+\end{document}

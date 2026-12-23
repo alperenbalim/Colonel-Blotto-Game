@@ -1,0 +1,135 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  urlcolor=blue!65!black,
+  citecolor=blue!65!black,
+  pdftitle={Future Experimental Roadmap for Colonel Blotto Research},
+  pdfauthor={Colonel Blotto Research Project}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\DeclareMathOperator{\expl}{expl}
+\DeclareMathOperator{\sgn}{sign}
+
+\title{\textbf{What Else Can Be Tested? Future Experimental and Algorithmic Roadmap for Colonel Blotto Games}\\[0.35em]
+\large Six Testable Extensions Beyond Symmetric Single-Stage Equilibria}
+\author{Companion Roadmap to \texttt{paper/blotto\_report\_en.tex}}
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Our core codebase (\texttt{blotto/}) establishes exact analytical solutions for symmetric continuous additive Colonel Blotto ($K \ge 2$) and majority Colonel Blotto ($K \in \{3, 4\}$), alongside exact orbit-reduced Linear Programming and normal-form CFR+ / Regret Matching+ solvers for discrete $(K, S)$ games up to $296{,}010$ pure strategies. This companion document specifies \textbf{six concrete, falsifiable experimental suites} that extend the framework to massive combinatorial scales, open continuous $K \ge 5$ majority equilibria, multi-stage imperfect-information game trees (where full tree-traversal \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{CFR+} operates just as in Poker), asymmetric budgets, smooth attrition functions, and multi-player competition.
+\end{abstract}
+
+% =============================================================================
+\section{Test Suite 1: Massive Discrete $(K, S)$ via Double Oracle and Dynamic Programming}
+% =============================================================================
+
+\paragraph{Bottleneck in Current Solver:}
+Orbit reduction compresses $\binom{S+K-1}{K-1}$ compositions to integer partitions $p_K(S)$ (e.g., $436$ orbits at $K=7, S=21$). However, at $K=15, S=200$, even the orbit count exceeds $10^7$, making full payoff matrix construction ($N_{\text{orb}}^2$) infeasible in RAM.
+
+\paragraph{Algorithmic Hypothesis to Test:}
+In Experiment E2, the equilibrium support size is remarkably sparse compared to the full strategy space (e.g., only $7$ out of $436$ orbits carry non-zero weight at $K=7, S=21$). Therefore, a \textbf{Double Oracle} (\href{https://en.wikipedia.org/wiki/Column_generation}{column generation} / Policy-Space Response Oracles) loop can find the exact equilibrium without ever enumerating all compositions:
+\begin{enumerate}
+  \item Maintain a small active subset of pure strategies $\mathcal{A}_t \subset \Delta_{K,S}$ (initialized with $20$ heuristic allocations).
+  \item Solve the tiny $|\mathcal{A}_t| \times |\mathcal{A}_t|$ minimax \href{https://en.wikipedia.org/wiki/Linear_programming}{Linear Program} to obtain current mixture $p^{(t)}$.
+  \item Invoke an exact \textbf{Best-Response Oracle} to find $a^* = \arg\max_{a \in \Delta_{K,S}} \mathbb{E}_{X \sim p^{(t)}}[u(a, X)]$:
+  \begin{itemize}
+    \item \emph{Under additive rule (\texttt{add}):} Payoff separates across battlefields! Precompute single-field expected gain $g_i(v) = \frac{1}{K}\mathbb{E}[\sgn(v - X_i)]$ for $v \in \{0,\dots,S\}$ and solve a standard \href{https://en.wikipedia.org/wiki/Knapsack_problem}{knapsack} \href{https://en.wikipedia.org/wiki/Dynamic_programming}{dynamic program} $V(i, s) = \max_{0 \le v \le s}[V(i-1, s-v) + g_i(v)]$ in exact $O(K S^2)$ time (milliseconds even at $K=30, S=1000$).
+    \item \emph{Under majority rule (\texttt{maj}):} Against a sparse mixture of $M = |\mathcal{A}_t|$ pure strategies, formulate an integer program or branch-and-bound search over $(a_1,\dots,a_K)$ tracking net wins against the $M$ active opponent profiles.
+  \end{itemize}
+  \item Terminate with an \textbf{exact full-game Nash certificate} the moment the oracle returns value $\le 10^{-12}$; otherwise append $a^*$ to $\mathcal{A}_{t+1}$.
+\end{enumerate}
+
+% =============================================================================
+\section{Test Suite 2: Solving the Open $K \ge 5$ Continuous Majority Equilibrium}
+% =============================================================================
+
+\paragraph{Open Problem Identified in Experiments E5 \& E6:}
+At $K \ge 5$, 1D uniform marginals $U[0, 2/K]$ coupled in 2- and 3-blocks fail under majority rule ($\expl_{\text{maj}} = +0.0997$ at $K=5$), and naive uniform \href{https://en.wikipedia.org/wiki/Dither}{dithering} of discrete LP solutions ($x_i = (a_i + u_i)/(S + \sum u_j)$) fails even harder ($+0.1207$) because positive noise destroys boundary zeros ($a_i = 0$) and shrinks top allocations below $2/K$.
+
+\paragraph{Two Concrete Constructions to Test Against Our Held-Out MC Engine:}
+\begin{enumerate}
+  \item \textbf{Zero-Preserving Atomized Lifting:} Keep $x_i = 0$ \emph{exact} whenever $a_i = 0$ (preserving boundary point masses on faces of $\Delta_K$), and apply zero-mean symmetric Dirichlet perturbations strictly across the active coordinates $\{i : a_i > 0\}$ so $\sum_{i: a_i > 0} x_i = 1$ without shrinking the upper support ceiling. Test whether $\expl_{\text{maj}}$ decays as $O(1/S)$ as $S$ increases from $20 \to 100$ at $K=5$.
+  \item \textbf{Neural Copula PSRO:} Parameterize a permutation-equivariant generator $G_\theta : \mathbb{R}^d \to \Delta_K$ (via softmax/projection) and pit a population of generators against differentiable/evolutionary best-response attackers, testing the resulting distribution on our $N=2{,}000{,}000$ held-out evaluator (\texttt{blotto/mc.py}).
+\end{enumerate}
+
+% =============================================================================
+\section{Test Suite 3: Multi-Stage Sequential \& Bayesian Blotto via Tree-Traversal CFR+}
+% =============================================================================
+
+\paragraph{Why Tree CFR+ Matters Here:}
+In our main paper, single-stage simultaneous Blotto had only one information set per player, so \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{CFR+} collapsed to normal-form Regret Matching+. Real strategic conflicts, however, involve \emph{sequential reserves} and \emph{private intelligence} --- creating massive imperfect-information game trees directly analogous to Poker:
+\begin{enumerate}
+  \item \textbf{Two-Wave Reinforcement Blotto:} Each commander commits $S_A$ troops in Wave 1, observes which battlefields are currently ahead/tied/behind, and allocates $S_B$ reserve troops in Wave 2. Here information sets grow exponentially in $K$ and $S_A$, allowing a direct head-to-head benchmark of tabular **CFR+**, **Monte Carlo CFR (External-Sampling MCCFR)**, and **Discounted CFR (DCFR)**.
+  \item \textbf{Bayesian Private-Budget Blotto:} Nature privately draws Player 1's troop count $S_1 \in \{12, 16, 20\}$ and Player 2's troop count $S_2 \in \{12, 16, 20\}$ from a known prior. Each commander knows only their own budget before allocating. Tree CFR+ optimizes all budget-type strategies jointly toward a \href{https://en.wikipedia.org/wiki/Bayesian_game#Bayesian_Nash_equilibrium}{Bayesian Nash equilibrium}.
+\end{enumerate}
+
+% =============================================================================
+\section{Test Suite 4: Asymmetric Budgets ($S_1 \neq S_2$) and Weighted Battlefields ($w_i$)}
+% =============================================================================
+
+\begin{itemize}
+  \item \textbf{Asymmetric Troop Ratios ($S_2 / S_1 \in (0, 1)$):} In continuous additive Blotto, Roberson (2006) proved that as the weaker player's budget ratio $B_2 / B_1$ drops across critical thresholds $\frac{k-1}{k}$, the weaker player abruptly transitions to ``guerrilla warfare'' --- placing positive probability atoms at $0$ (completely abandoning a fraction of battlefields) while concentrating unpredictably on the rest. Because asymmetric games are no longer skew-symmetric, game value $v(S_1, S_2) > 0$ becomes a rich observable to compare between exact discrete LP and Roberson's continuous formula.
+  \item \textbf{Heterogeneous Battlefield Values ($w_1 > w_2 > \dots > w_K$):} Modeling \href{https://en.wikipedia.org/wiki/United_States_Electoral_College}{Electoral College} campaigns or tiered cybersecurity assets ($d = \sum_{i=1}^K w_i \sgn(y_i - x_i)$). Full $S_K$ symmetry breaks into stabilizer subgroups of equal-weight clusters; testing whether optimal expenditure per battlefield scales linearly with $w_i$ under \texttt{add} vs.\ nonlinearly toward ``swing pivot'' battlefields under \texttt{maj} yields directly interpretable strategic insights.
+\end{itemize}
+
+% =============================================================================
+\section{Test Suite 5: Smooth Contest Success Functions (Tullock / Lanchester Attrition)}
+% =============================================================================
+
+Classical Blotto uses a discontinuous step function: $51$ troops beat $50$ troops with certainty ($100\%$). In noisy real-world contests (advertising, R\&D races, physical combat), battlefield $i$ is won with smooth \href{https://en.wikipedia.org/wiki/Contest_success_function}{Tullock contest probability}:
+\[
+  P(\text{Player 1 wins field } i) = \frac{y_i^\gamma}{y_i^\gamma + x_i^\gamma}, \qquad \gamma > 0.
+\]
+\textbf{Bifurcation Experiment:} For small decisiveness $\gamma \le 1$, concavity yields a \emph{unique pure-strategy Nash equilibrium} ($x_i^* = 1/K$, equal division!). As $\gamma$ increases past a critical threshold $\gamma^*(K)$, the pure equilibrium loses local concavity and bifurcates into randomized Blotto mixed strategies, converging as $\gamma \to \infty$ to our discontinuous Gross equilibrium. Running RM+ across $\gamma \in [0.5, 50]$ maps this exact deterministic-to-chaotic phase transition.
+
+% =============================================================================
+\section{Test Suite 6: Multi-Player ($M \ge 3$) Blotto and Coarse Correlated Equilibria}
+% =============================================================================
+
+When $M \ge 3$ commanders compete simultaneously and each battlefield goes to the single highest bidder (plurality rule), the game is no longer two-player zero-sum and \href{https://en.wikipedia.org/wiki/Minimax_theorem}{von Neumann's Minimax Theorem} no longer applies. Running $M$ independent Regret Matching+ learners in simultaneous self-play guarantees convergence of the empirical joint history to the set of \textbf{\href{https://en.wikipedia.org/wiki/Correlated_equilibrium}{Coarse Correlated Equilibria (CCE)}}. One can test whether the marginal play of $M=3$ RM+ agents converges to a symmetric Nash equilibrium or enters persistent limit cycles analogous to Shapley's game.
+
+\vspace{0.8em}
+\begin{table}[H]
+\centering
+\caption{Summary Matrix of Proposed Future Test Suites and Required Solver Extensions}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Suite} & \textbf{Game Extension} & \textbf{Primary Algorithm to Implement} & \textbf{Exact Verification Metric} \\
+\midrule
+1 & Large discrete $K \le 20, S \le 500$ & Double Oracle + $O(KS^2)$ Knapsack DP & Exact oracle best-response gap \\
+2 & Continuous $K \ge 5$ majority & Zero-preserving lift \& Neural PSRO & Held-out MC ($N=2\text{M}$) Bonf.\ bound \\
+3 & Two-wave \& Bayesian private $S$ & Full tree-traversal CFR+ \& MCCFR & Tree best-response exploitability \\
+4 & Asymmetric $S_1 \neq S_2$ \& weights $w_i$ & Bimatrix zero-sum LP ($v \neq 0$) & Primal--dual LP duality gap \\
+5 & Smooth Tullock exponent $\gamma$ & Discretized RM+ \& Hessian check & Bifurcation curve $\expl(x_{\text{equal}})$ vs.\ $\gamma$ \\
+6 & Multi-player $M \ge 3$ plurality & $M$-agent self-play RM+ & Empirical CCE maximum regret \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

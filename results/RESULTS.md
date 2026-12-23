@@ -8,9 +8,9 @@ Bu rapor, `python -m experiments.run_all` koşusunun (`results/results.json`) ve
 
 $K = 3$ ve eşit bütçede ($B = 1$), Lemma 1 ve Teorem 1 gereği hiçbir cephe süpürmesi ($3-0$) mümkün değildir ve çoğunluk kuralı sömürülebilirliği **yalnızca tek-cephe marjinal CDF'si $F$'ye** bağlıdır:
 
-$$\operatorname{expl}_{\text{maj}}(\sigma) = \max_{y \in \Delta_3} \left(2 \sum_{i=1}^3 F(y_i) - 3\right) = 3 \cdot \operatorname{expl}_{\text{add}}(\sigma)$$
+$$\text{expl}_{\text{maj}}(\sigma) = \max_{y \in \Delta_3} \left(2 \sum_{i=1}^3 F(y_i) - 3\right) = 3 \cdot \text{expl}_{\text{add}}(\sigma)$$
 
-| Strateji (`blotto/samplers.py`) | $P(X_1 > 0.5)$ *(Hedef: $0.250000$)* | Kesin $\operatorname{expl}_{\text{maj}}$ *(Analitik)* | En İyi Rakip Sapması $y^*$ | Held-Out MC ($N = 2\times 10^6$) | Bonferroni %95 Alt Sınır | Karar |
+| Strateji (`blotto/samplers.py`) | $P(X_1 > 0.5)$ *(Hedef: $0.250000$)* | Kesin $\text{expl}_{\text{maj}}$ *(Analitik)* | En İyi Rakip Sapması $y^*$ | Held-Out MC ($N = 2\times 10^6$) | Bonferroni %95 Alt Sınır | Karar |
 |---|---:|---:|---|---:|---:|---|
 | `hexagon_rejection` *(eski `blotto_hexagon.py`)* | $0.208333$ ($5/24$) | **$0.166667$** ($1/6$) | $(0.5, 0.5, 0)$ | $+0.1656 \pm 0.0007$ | $+0.1635$ | **Sömürülebilir** |
 | `copula_conditional` *(eski `blotto_copula.py`)* | $0.221683$ | **$0.113266$** | $(0.5, 0.5, 0)$ | $+0.1126 \pm 0.0007$ | $+0.1104$ | **Sömürülebilir** |
@@ -27,7 +27,7 @@ Görsel: `results/e1_k3_continuous.png`
 
 ## E2 — Kulvar ($K$) ve Asker ($S$) Sayısı Değiştikçe Kesikli Oyunun Kesin LP Çözümü
 
-Permütasyon simetrisiyle indirgenmiş yörünge uzayında (Lemma 3–4) HiGHS LP çözücüsüyle **tam oyundaki kesin Nash dengeleri** ($\operatorname{expl} \le 10^{-12}$) hesaplanmıştır:
+Permütasyon simetrisiyle indirgenmiş yörünge uzayında (Lemma 3–4) HiGHS LP çözücüsüyle **tam oyundaki kesin Nash dengeleri** ($\text{expl} \le 10^{-12}$) hesaplanmıştır:
 
 | $K$ | $S$ | Saf Strateji $\binom{S+K-1}{K-1}$ | Yörünge Sayısı | `maj` Destek (Yörünge / Saf) | `maj` Maks Asker ($\lfloor 2S/K \rfloor$) | `maj` KS vs $U[0, 2/K]$ | `add` KS vs $U[0, 2/K]$ | `add`-Optimal İken Min `maj` Sömürülebilirliği |
 |---:|---:|---:|---:|---|---:|---:|---:|---:|
@@ -50,7 +50,7 @@ Permütasyon simetrisiyle indirgenmiş yörünge uzayında (Lemma 3–4) HiGHS L
 
 **Temel Bulgular:**
 1. **$S$ büyüdükçe sürekli çözüme yakınsama ve parite (tek-çift) kafesi:** $K = 3$'te $S: 4 \to 100$ giderken kesikli denge CDF'i ile $U[0, 2/3]$ arasındaki Kolmogorov mesafesi $0.417 \to 0.020$ ($O(1/S)$ hızında) düşer. Ancak kesikli olasılık kütle fonksiyonu (PMF) düz değildir: `results/e2_discrete_marginals.png` grafiğinde görüldüğü üzere çift sayılara $\approx 0.02$, tek sayılara $\approx 0.01$ ($2:1$ oranı; Hart 2008 kafes yapısı) ağırlık veren testere dişli çözümler ortaya çıkar.
-2. **$K \ge 5$'te Toplam (`add`) ve Çoğunluk (`maj`) Oyunlarının Dengeleri Tamamen Ayrışır:** Son sütun, toplam oyununda optimal kalma kısıtı altında çoğunluk oyunundaki **mümkün olan en düşük** sömürülebilirliği LP ile ölçer. $K \in \{3, 4\}$ için ortak denge her zaman varken, $(K=5, S \in \{15, 20, 30\})$ ve $(K=7, S \in \{14, 21\})$ için bu değer **kesin pozitiftir** ($\operatorname{Eq}(\text{add}) \cap \operatorname{Eq}(\text{maj}) = \emptyset$). Ayrıca $(K=5, S=30)$ çoğunluk dengesinde bir cepheye $13 > 2S/K = 12$ asker koyan yörüngeler aktif desteğe girer.
+2. **$K \ge 5$'te Toplam (`add`) ve Çoğunluk (`maj`) Oyunlarının Dengeleri Tamamen Ayrışır:** Son sütun, toplam oyununda optimal kalma kısıtı altında çoğunluk oyunundaki **mümkün olan en düşük** sömürülebilirliği LP ile ölçer. $K \in \{3, 4\}$ için ortak denge her zaman varken, $(K=5, S \in \{15, 20, 30\})$ ve $(K=7, S \in \{14, 21\})$ için bu değer **kesin pozitiftir** ($\text{Eq}(\text{add}) \cap \text{Eq}(\text{maj}) = \emptyset$). Ayrıca $(K=5, S=30)$ çoğunluk dengesinde bir cepheye $13 > 2S/K = 12$ asker koyan yörüngeler aktif desteğe girer.
 
 ---
 
@@ -58,7 +58,7 @@ Permütasyon simetrisiyle indirgenmiş yörünge uzayında (Lemma 3–4) HiGHS L
 
 Dengeyi önceden bilmeyen iki ajanın 20.000 iterasyon öz-oyun (*self-play*) sonucunda ortalama stratejilerinin tam oyundaki **kesin** sömürülebilirliği (`results/e3_learning.png`):
 
-| $(K, S)$ | RM+ Son $\operatorname{expl}_{\text{maj}}$ | FP Son $\operatorname{expl}_{\text{maj}}$ | RM+ vs LP Marjinal $L_1$ Farkı |
+| $(K, S)$ | RM+ Son $\text{expl}_{\text{maj}}$ | FP Son $\text{expl}_{\text{maj}}$ | RM+ vs LP Marjinal $L_1$ Farkı |
 |---|---:|---:|---:|
 | $(3, 20)$ | **$4.68 \times 10^{-5}$** | $4.47 \times 10^{-3}$ | $0.1055$ |
 | $(3, 100)$ | **$8.53 \times 10^{-4}$** | $1.03 \times 10^{-2}$ | $0.2928$ |
