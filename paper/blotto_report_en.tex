@@ -43,15 +43,15 @@
 \newtheorem{proposition}{Proposition}
 
 \title{\textbf{Exact Equilibria, Worst-Case Exploitability, and Regret Minimization in Continuous and Discrete Colonel Blotto Games}\\[0.4em]
-\large Analytical Proofs, Symmetry-Reduced Linear Programming, CFR+/RM+ Self-Play,\\and Two-Million-Sample Held-Out Monte Carlo Verification}
+\large Analytical Proofs, Lean 4 Formal Verification, Symmetry-Reduced Linear Programming,\\CFR+/RM+ Self-Play, and Two-Million-Sample Held-Out Monte Carlo Verification}
 \author{Technical Report}
-\date{December 23, 2026}
+\date{December 24, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This paper presents a complete analytical, algorithmic, and empirical investigation of the symmetric two-player \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto game} across varying numbers of battlefields ($K$), troop budgets ($S$), and victory rules (\emph{additive battlefield difference} versus \emph{majority-of-battlefields victory}). First, we demonstrate why evaluating strategies via symmetric self-play payoffs ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) or hand-picked opponents fails to certify a \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash equilibrium}, replacing those tests with worst-case \textbf{exploitability} ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) against the most adversarial \href{https://en.wikipedia.org/wiki/Best_response}{best response}. Second, we audit three heuristic continuous samplers against two exact constructions: an \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Hat-Box} sphere-projection sampler for $K=3$ and a block-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} sampler for general $K \ge 2$. We prove algebraically that the block-antipodal construction achieves exact zero exploitability under additive payoffs for all $K \ge 2$ and under majority payoffs for $K \in \{3, 4\}$, while undergoing a sharp phase transition at $K \ge 5$ where majority-rule equilibria diverge strictly from additive equilibria ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$). Third, for discrete troop budgets $S$, we implement an exact orbit-reduced \href{https://en.wikipedia.org/wiki/Linear_programming}{Linear Programming (LP)} solver (compressing up to $296{,}010$ pure strategies into $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{partition orbits}) alongside the normal-form core of \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} (\textbf{Regret Matching+ / CFR+}) and \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play}, showing how RM+ reaches worst-case exploitability down to $2.3 \times 10^{-5}$ just as CFR+ does in Poker. All continuous claims are cross-checked with a $2{,}000{,}000$-sample held-out Monte Carlo best-response search immune to the \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse}.
+This paper presents a complete analytical, algorithmic, and empirical investigation of the symmetric two-player \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto game} across varying numbers of battlefields ($K$), troop budgets ($S$), and victory rules (\emph{additive battlefield difference} versus \emph{majority-of-battlefields victory}). First, we demonstrate why evaluating strategies via symmetric self-play payoffs ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) or hand-picked opponents fails to certify a \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash equilibrium}, replacing those tests with worst-case \textbf{exploitability} ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) against the most adversarial \href{https://en.wikipedia.org/wiki/Best_response}{best response}. Second, we audit three heuristic continuous samplers against two exact constructions: an \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Hat-Box} sphere-projection sampler for $K=3$ and a block-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} sampler for general $K \ge 2$. We prove algebraically that the block-antipodal construction achieves exact zero exploitability under additive payoffs for all $K \ge 2$ and under majority payoffs for $K \in \{3, 4\}$, while undergoing a sharp phase transition at $K \ge 5$ where majority-rule equilibria diverge strictly from additive equilibria ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$). Third, for discrete troop budgets $S$, we implement an exact orbit-reduced \href{https://en.wikipedia.org/wiki/Linear_programming}{Linear Programming (LP)} solver (compressing up to $296{,}010$ pure strategies into $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{partition orbits}) alongside the normal-form core of \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} (\textbf{Regret Matching+ / CFR+}) and \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play}, showing how RM+ reaches worst-case exploitability down to $2.3 \times 10^{-5}$ just as CFR+ does in Poker. All continuous claims are cross-checked with a $2{,}000{,}000$-sample held-out Monte Carlo best-response search immune to the \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse}, and sixteen core theorems --- spanning continuous equilibria, the exact $+1/10$ $K=5$ majority breakdown, the sharp $S=3$ vs.\ $S \ge 4$ pure-strategy boundary, and zero-tolerance rational \href{https://en.wikipedia.org/wiki/Farkas'_lemma}{Farkas} separation certificates --- are formally machine-checked in \href{https://en.wikipedia.org/wiki/Lean_(proof_assistant)}{Lean 4} (\texttt{lean/Blotto/}, zero \texttt{sorry}).
 \end{abstract}
 
 \tableofcontents
@@ -345,11 +345,67 @@ All four solid curves (RM+ with linear averaging) plunge steeply to $10^{-4} - 2
 \end{itemize}
 
 % =============================================================================
+\section{Machine-Checked Formal Verification in Lean 4: Confirmed Proofs and Boundary Refinements}
+% =============================================================================
+
+To eliminate any possibility of hidden analytical oversights or floating-point LP artifacts, we formalized the game's core mathematical claims in \textbf{\href{https://en.wikipedia.org/wiki/Lean_(proof_assistant)}{Lean 4}} (\texttt{v4.37.1} with \texttt{Mathlib4}, directory \texttt{lean/Blotto/}). Because Lean's kernel acts as an unforgiving proof referee, every definition and deduction had to type-check from first principles. Across four modules (\texttt{Basic.lean}, \texttt{Continuous.lean}, \texttt{Discrete.lean}, and \texttt{AxiomCheck.lean}), sixteen theorems compile with \textbf{zero \texttt{sorry} placeholders}, relying solely on Lean's three standard foundational axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} --- verified via \texttt{\#print axioms}, without \texttt{native\_decide} compiler trust).
+
+Crucially, the formalization served not merely as a stamp of approval, but as an active audit that \textbf{confirmed} our central equilibrium theorems while \textbf{sharpening three subtle boundary claims}:
+
+\begin{enumerate}
+  \item \textbf{Confirmed Exactly (100\% Agreement with Paper Claims):}
+  \begin{itemize}
+    \item Payoff skew-symmetry (\texttt{uAdd\_antisymm}, \texttt{uMaj\_antisymm}) and the mathematical vacuity of self-play tests (\texttt{uMaj\_self\_zero}: $u_{\text{maj}}(x, x) = 0$ for \emph{every} allocation $x$).
+    \item Lemma 1 on $K = 3$ (\texttt{k3\_no\_sweep}, \texttt{k3\_uMaj\_eq\_three\_mul\_uAdd}): impossibility of $3-0$ sweeps under equal unit budgets without ties, establishing $u_{\text{maj}} = 3\,u_{\text{add}}$.
+    \item Theorem 3 (\texttt{uniform\_marginal\_uAdd\_nonpos}) and $K=3$ Gross unexploitability (\texttt{k3\_gross\_uMaj\_nonpos}, \texttt{k3\_gross\_uMaj\_eq\_zero\_of\_le\_two\_thirds}).
+    \item \textbf{Theorem 4 ($K = 4$ Continuous Majority Equilibrium, \texttt{k4\_symmetric\_antipodal\_uMaj\_nonpos}):} Verified directly from the 9-cell joint probability convolution of two independent antipodal pairs $(U_1, \frac{1}{2}-U_1)$ and $(U_2, \frac{1}{2}-U_2)$ via exact quadratic cross-term cancellation (\texttt{k4\_convolution\_cancel}).
+  \end{itemize}
+
+  \item \textbf{Refinement 1 --- Exact Pure-Strategy Nash Threshold on $K = 3$ ($S = 3$ vs.\ $S \ge 4$):}
+  Informal descriptions often state loosely that ``no pure Nash equilibrium exists for $S \ge 3$ troops.'' Attempting to prove universal pure-strategy defeat in Lean immediately isolated the exact integer boundary:
+  \begin{itemize}
+    \item At $K = 3, S = 3$, the equal allocation $x = (1, 1, 1)$ \textbf{is} an exact pure-strategy Nash equilibrium (\texttt{s3\_ones\_is\_pure\_nash}): winning two battlefields strictly requires $2 + 2 = 4 > 3$ troops, and the sharpest deviation $(2, 1, 0)$ ties on Front 2 ($+1 + 0 - 1 = 0$).
+    \item The exact threshold where pure equilibria vanish completely is $\mathbf{S \ge 4}$: \texttt{no\_pure\_nash\_k3\_discrete} proves constructively (via \texttt{exists\_weak\_pair} and \texttt{beats\_on\_two\_fronts}) that for every $S \ge 4$ and every deterministic $x$, some front holds $\ge 2$ troops, leaving at most $S - 2$ troops on the other two fronts so an attacker can beat both strictly ($+1 + 1 - 1 = +1 > 0$).
+  \end{itemize}
+
+  \item \textbf{Refinement 2 --- Exact Analytical Closed Form ($+1/10 = +0.100000$) for the $K = 5$ Majority Breakdown:}
+  Prior to formalization, the $+0.0997 \pm 0.0007$ exploitability of \texttt{uniform\_marginal\_general(K=5)} under majority rule was an empirical Held-Out Monte Carlo measurement (Experiment E5). Formalizing \texttt{Blotto/Continuous.lean} uncovered \texttt{k5\_three\_block\_disjoint\_ge\_third}: on any 3-front block summing to $3/5$ with non-negative coordinates, two distinct fronts can \emph{never} simultaneously reach $1/3$ because $1/3 + 1/3 = 2/3 > 3/5$. By pairwise disjointness of $\{X_i \ge 1/3\}$, \emph{every} valid 3-block coupling with $U[0, 2/5]$ marginals paired with a 2-block antipodal pair yields an \textbf{exact closed-form expected majority payoff of $+1/10 = +0.100000$} to the focused attacker $y^* = (1/3, 1/3, 1/3, 0, 0)$ (\texttt{k5\_block\_antipodal\_exact\_exploitability}) --- matching our $2{,}000{,}000$-sample Monte Carlo estimate ($+0.09975 \pm 0.00070$) within $0.35$ standard errors!
+
+  \item \textbf{Refinement 3 --- Zero-Tolerance Rational \& Farkas Certificates (Removing the $10^{-13}$ Float Caveat) and Odd-$S$ Parity on $K = 4$:}
+  \begin{itemize}
+    \item In \texttt{Blotto/Discrete.lean}, we proved by induction (\texttt{mem\_allComps\_of\_length\_sum}) that \texttt{allComps K S} enumerates \emph{every} valid integer troop allocation. Using exact integer/rational kernel reduction (\texttt{decide}), Lean certifies exact Nash equilibria for $(K=3, S=6)$ (\texttt{k3\_s6\_exact\_nash}, uniform $1/7$ over $7$ pure profiles) and $(K=3, S=10)$ (\texttt{k3\_s10\_exact\_nash}), and proves via an explicit integer \textbf{\href{https://en.wikipedia.org/wiki/Farkas'_lemma}{Farkas} dual witness} (\texttt{k5\_s6\_add\_and\_maj\_equilibria\_disjoint}, orbit weights $4, 27, 5$ yielding score $\ge 2/80 = +1/40 > 0$ against every one of the $210$ pure strategies) that on $(K=5, S=6)$, $\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$ holds over the \textbf{entire 210-dimensional simplex} (even without assuming permutation symmetry!).
+    \item Scanning all discrete budgets $S \in \{3, \dots, 15\}$ during certificate extraction also refined our discrete $K = 4$ observation: while all \emph{even} budgets tested in Experiment E2 ($S \in \{8, 12, 20, 30, 40\}$) divide cleanly into two integer half-budgets $(S/2, S/2)$ and admit joint \texttt{add}+\texttt{maj} equilibria ($\text{gap} = 0$), \emph{odd} budgets ($S \in \{9, 11, 13, 15\}$) cannot split into equal integer halves and exhibit a small $O(1/S)$ finite-granularity gap ($1/108 \approx 0.0093$ at $S=9$; $1/216 \approx 0.0046$ at $S=11$) that vanishes as $S \to \infty$ toward our exact continuous Theorem 4 equilibrium --- whereas for $K \ge 5$, the separation persists both when $K \mid S$ ($S = 15, 20, 30$) and in the continuous limit ($+1/10$).
+  \end{itemize}
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Summary of Lean 4 Formal Verification Audit (\texttt{lean/Blotto/}, Zero \texttt{sorry})}
+\label{tab:lean}
+\small
+\begin{tabular}{@{}llp{6.4cm}l@{}}
+\toprule
+\textbf{Module} & \textbf{Key Formal Theorem} & \textbf{Mathematical Statement \& Audit Outcome} & \textbf{Status} \\
+\midrule
+\texttt{Basic.lean} & \texttt{uMaj\_self\_zero} & $\forall x,\, u_{\text{maj}}(x,x)=0$: self-play $E=0$ test is vacuous & Confirmed \\
+\texttt{Basic.lean} & \texttt{s3\_ones\_is\_pure\_nash} & At $K=3, S=3$, $(1,1,1)$ \emph{is} a pure Nash equilibrium & Refined ($S=3$) \\
+\texttt{Basic.lean} & \texttt{no\_pure\_nash\_k3\_discrete} & For all $S \ge 4$ on $K=3$, every pure strategy loses strictly & Refined ($S \ge 4$) \\
+\texttt{Basic.lean} & \texttt{k3\_uMaj\_eq\_three\_mul\_uAdd} & Lemma 1: on $K=3$ without ties, $u_{\text{maj}} = 3\,u_{\text{add}}$ & Confirmed \\
+\texttt{Basic.lean} & \texttt{uniform\_marginal\_uAdd\_nonpos} & Theorem 3: $U[0, 2/K]$ marginals unexploitable in \texttt{add} & Confirmed \\
+\texttt{Continuous.lean} & \texttt{k4\_symmetric\_antipodal\_...} & Theorem 4: independent antipodal pairs exact Nash in $K=4$ \texttt{maj} & Confirmed \\
+\texttt{Continuous.lean} & \texttt{k5\_block\_antipodal\_exact\_...} & Exact $+1/10$ exploitability on $K=5$ \texttt{maj} (MC: $+0.0997$) & Exact Closed Form \\
+\texttt{Discrete.lean} & \texttt{k3\_s6\_exact\_nash}, \texttt{k3\_s10\_...} & Exact $\mathbb{Z}/\mathbb{Q}$ Nash certificates across all pure compositions & Zero-Float Proof \\
+\texttt{Discrete.lean} & \texttt{k5\_s6\_add\_and\_maj\_...} & Exact Farkas dual proof of $\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$ & Zero-Float Proof \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
 \section{Synthesis: Six Behavioral Laws of Colonel Blotto Equilibria}
 % =============================================================================
 
 \begin{enumerate}
-  \item \textbf{No Pure Strategy Survives:} Apart from trivial degenerate cases, deterministic allocations are $100\%$ exploitable; equilibrium is inherently randomized.
+  \item \textbf{No Pure Strategy Survives Above the Small-Budget Threshold:} On $K=3$, once $S \ge 4$ (above the tie-protected $S=3$ boundary $(1,1,1)$), deterministic allocations are $100\%$ strictly exploitable; equilibrium is inherently randomized.
   \item \textbf{The $2B/K$ Twice-the-Mean Ceiling:} Under continuous additive payoffs (and $K \in \{3,4\}$ majority payoffs), an optimal commander never commits more than twice the battlefield average ($2B/K$) to any single front, spreading marginal mass uniformly over $[0, 2B/K]$.
   \item \textbf{Strong Negative Joint Dependence (Copula):} Independent random weights normalized by their sum ($\text{Dirichlet}(1,\dots,1)$) concentrate near $1/K$ and lose heavily. Equilibria require tight negative correlation (sphere projections or antipodal pairs) so surges on one front are balanced by sacrifices elsewhere.
   \item \textbf{Polytope Non-Uniqueness and Parity Lattices:} Finite-$S$ equilibria form a convex polytope whose extreme vertices exhibit $2:1$ even--odd oscillations, converging in CDF to $U[0, 2/K]$ at rate $O(1/S)$.

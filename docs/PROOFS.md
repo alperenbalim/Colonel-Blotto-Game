@@ -89,10 +89,10 @@ K ≥ 4'te cepheleri süpürmek mümkündür ve sign(d) doğrusal değildir. Get
    - P(D = −2) = P(D₁ = 0, D₂ = −2) = (1 − p₁)(2δ)
    Çapraz terim −2p₁δ sadeleşir ve E[sign(D)] = p₁(1 − 2δ) − (1 − p₁)(2δ) = p₁ − 2δ ≤ 0 elde edilir. Her permütasyon koşullandırmasında beklenti ≤ 0 olduğundan rastgele permütasyon ortalamasında da E u_maj(y, X) ≤ 0'dır. ∎
 
-*(Doğrulama: E5'te K = 4 maj için 2 milyon bağımsız örneklemle en iyi sapma kazancı +0.0001 ± 0.0004, Bonferroni %95 alt sınırı −0.0010 çıkmıştır; E2'de de tüm K = 4 kesikli oyunlarda ortak add+maj dengesi mevcuttur.)*
+*(Doğrulama: E5'te K = 4 maj için 2 milyon bağımsız örneklemle en iyi sapma kazancı +0.0001 ± 0.0004, Bonferroni %95 alt sınırı −0.0010 çıkmıştır; Teorem 4 ayrıca `lean/Blotto/Continuous.lean` içinde `k4_symmetric_antipodal_uMaj_nonpos` olarak makine tarafından sıfır `sorry` ile kanıtlanmıştır. Kesikli K = 4 oyununda ise E2'deki çift bütçelerin S ∈ {8, 12, 20, 30, 40} tamamında iki eşit tam yarıya bölünebildiği için ortak add+maj dengesi mevcuttur; tek bütçelerde S ∈ {9, 11, 13, 15} iki tam yarıya bölünememe kaynaklı küçük bir O(1/S) parite farkı oluşur ve S → ∞ sürekli limitinde 0'a kapanır.)*
 
 **K ≥ 5 için ayrışma:**
-- Sürekli oyunda (E5, held-out MC): `uniform_marginal_general` K = 5'te y ≈ (⅓, ⅓, ⅓, 0, 0) sapmasıyla **+0.100**, K = 7'de y = (¼, ¼, ¼, ¼, 0, 0, 0) sapmasıyla **+0.137** sömürülmektedir (Bonferroni %95 alt sınırları +0.0976 ve +0.1350). Neden? K = 5'te üçlü + ikili blok yapısında rakip 3 cepheye ⅓ koyarak ikili bloktan en az 1 cepheyi garanti kazanır (⅓ + ⅓ > ⅖) ve üçlü blokta yüksek olasılıkla en az 2 cephe alır.
+- Sürekli oyunda (E5, held-out MC + Lean 4 kapalı form): `uniform_marginal_general` K = 5'te y = (⅓, ⅓, ⅓, 0, 0) sapmasıyla analitik olarak **tam +1/10 = +0.1000** (`lean/Blotto/Continuous.lean`: `k5_block_antipodal_exact_exploitability`; 2M MC ölçümü: +0.0997 ± 0.0007), K = 7'de y = (¼, ¼, ¼, ¼, 0, 0, 0) sapmasıyla **+0.137** sömürülmektedir (Bonferroni %95 alt sınırları +0.0976 ve +0.1350). Neden? K = 5'te 3'lü blokta (bütçe 3/5) iki farklı cephenin aynı anda ≥ 1/3 olması imkânsızdır (1/3 + 1/3 = 2/3 > 3/5, ayrık olaylar) ve 2'li blokta (⅓ + ⅓ > ⅖) en az 1 cephe garanti kazanılır.
 - Kesikli oyunda bile (E2, kesin LP): (K = 5, S ∈ {15, 20, 30}) ve (K = 7, S ∈ {14, 21}) için `min_maj_expl_given_add_optimal > 0` çıkmıştır; yani **toplam oyununun hiçbir Nash dengesi çoğunluk oyununun Nash dengesi değildir** (`Eq(add) ∩ Eq(maj) = ∅`).
 
 > [!WARNING]
@@ -121,7 +121,7 @@ K ≥ 4'te cepheleri süpürmek mümkündür ve sign(d) doğrusal değildir. Get
 - `test_reduction_is_exact`, indirgemeyi küçük oyunlarda **tam ödeme matrisiyle** karşılaştırıyor.
 
 > [!NOTE]
-> Kesinlik HiGHS'ın kayan noktalı toleransıyla sınırlı (~1e-9). Rasyonel (tam aritmetik) sertifika üretilmedi. Getiri ölçeği 1 olduğu için bu sınır pratik açıdan önemsiz.
+> Genel 21 oyunluk E2 taramasında HiGHS kayan noktalı aritmetik (~1e-13 tolerans) kullanır; bunun yanında `lean/Blotto/Discrete.lean` modülü seçilmiş oyunlar için ((3, 6), (3, 10) kesin Nash sertifikaları ve (5, 6) için 210 saf stratejinin tamamında `Eq(add) ∩ Eq(maj) = ∅` Farkas ikil kanıtı) **tam kesirli (`ℚ` / `ℤ`) ve sıfır yuvarlama hatalı** çekirdek sertifikalarını üretir.
 
 **Denge kümesi ve tekillik (E4).** Denge kümesi {p : Mp ≤ 0} bir politoptur. Her v için P(X₁ = v) değerinin bu politop üzerindeki min ve maksını LP ile hesaplıyoruz. Aralık genişse **tek bir çözüm yoktur**; denge marjinalleri bile belirli değildir.
 

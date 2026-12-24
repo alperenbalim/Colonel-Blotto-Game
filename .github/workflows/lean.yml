@@ -1,0 +1,39 @@
+name: Verify Lean 4 Formal Proofs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "lean/**"
+      - ".github/workflows/lean.yml"
+  pull_request:
+    paths:
+      - "lean/**"
+      - ".github/workflows/lean.yml"
+  workflow_dispatch:
+
+jobs:
+  lean_verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan (Lean 4 toolchain manager)
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Download precompiled Mathlib cache
+        run: lake exe cache get
+
+      - name: Build and verify all Lean 4 proofs
+        run: lake build
+
+      - name: Ensure zero sorry placeholders in Lean code
+        run: |
+          ! grep -rn --include="*.lean" -E '^[[:space:]]*sorry\b|:= by[[:space:]]*sorry\b' Blotto/

@@ -1,6 +1,7 @@
 # Colonel Blotto Game — Exact Equilibria, Exploitability & Regret Minimization
 
 [![Build LaTeX PDF Reports](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/build-pdf.yml/badge.svg)](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/build-pdf.yml)
+[![Verify Lean 4 Formal Proofs](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/lean.yml/badge.svg)](https://github.com/alperenbalim/Colonel-Blotto-Game/actions/workflows/lean.yml)
 
 Colonel Blotto is a simultaneous-move, imperfect-information game where players allocate limited troops across multiple battlefields, with the winner determined by who secures the most fronts. Because any deterministic allocation can be directly countered, no unbeatable pure strategy exists for a single match.
 
@@ -22,6 +23,17 @@ All mathematical derivations, figure walkthroughs, algorithm comparisons (includ
 |---|---|---|
 | **Main Technical Report** *(Implementation, Proofs, E1–E6 Results, CFR+/RM+, Figures)* | **[`paper/blotto_report_en.pdf`](paper/blotto_report_en.pdf)** ([`.tex`](paper/blotto_report_en.tex)) | **[`paper/blotto_report_tr.pdf`](paper/blotto_report_tr.pdf)** ([`.tex`](paper/blotto_report_tr.tex)) |
 | **Future Experimental Roadmap** *(Double Oracle + Knapsack DP, K ≥ 5 Continuous Majority, Tree CFR+, Asymmetric & Multi-Player)* | **[`future_work/future_tests_en.pdf`](future_work/future_tests_en.pdf)** ([`.tex`](future_work/future_tests_en.tex)) | **[`future_work/future_tests_tr.pdf`](future_work/future_tests_tr.pdf)** ([`.tex`](future_work/future_tests_tr.tex)) |
+
+---
+
+## Formal Verification in Lean 4 (`zero sorry`)
+
+Core game-theoretic theorems, continuous equilibria (`K = 3` Gross, general-`K` additive, and `K = 4` antipodal-pair majority Theorem 4), the exact `+1/10` `K = 5` majority breakdown, and exact rational discrete Nash & Farkas disjointness certificates (`Eq(add) ∩ Eq(maj) = ∅`) are formally machine-checked in **Lean 4 (`v4.37.1` + `Mathlib4`)** using solely standard foundational axioms (`[propext, Classical.choice, Quot.sound]`):
+
+- [`lean/Blotto/Basic.lean`](lean/Blotto/Basic.lean) — Payoff skew-symmetry, vacuity of self-play tests, sharp pure-Nash boundary (`S = 3` vs. `S ≥ 4`), `K = 3` no-sweep equivalence, and `Uniform[0, 2/K]` additive / `K = 3` majority unexploitability.
+- [`lean/Blotto/Continuous.lean`](lean/Blotto/Continuous.lean) — Theorem 4 (`K = 4` antipodal-pair majority equilibrium via cross-term cancellation) and exact `+1/10` exploitability proof on `K = 5`.
+- [`lean/Blotto/Discrete.lean`](lean/Blotto/Discrete.lean) — Inductive completeness of `allComps K S`, exact integer/rational Nash certificates for `(3, 6)` and `(3, 10)`, and Farkas dual proof of `Eq(add) ∩ Eq(maj) = ∅` on `(5, 6)`.
+- [`lean/Blotto/AxiomCheck.lean`](lean/Blotto/AxiomCheck.lean) — `#print axioms` audit across all 16 theorems (overview in [`lean/README.md`](lean/README.md)).
 
 ---
 
