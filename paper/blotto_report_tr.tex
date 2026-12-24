@@ -49,15 +49,15 @@
 \newtheorem{onerme}{Önerme}
 
 \title{\textbf{Sürekli ve Kesikli Colonel Blotto Oyunlarında Kesin Dengeler, En Kötü Durum Sömürülebilirliği ve Pişmanlık Minimizasyonu}\\[0.4em]
-\large Analitik Kanıtlar, Simetri-İndirgenmiş Doğrusal Programlama, CFR+/RM+ Öz-Oyunu\\ve İki Milyon Örneklemli Held-Out Monte Carlo Doğrulaması}
+\large Analitik Kanıtlar, Lean 4 Formal Doğrulaması, Simetri-İndirgenmiş Doğrusal Programlama,\\CFR+/RM+ Öz-Oyunu ve İki Milyon Örneklemli Held-Out Monte Carlo Doğrulaması}
 \author{Teknik Rapor (İngilizce Ana Metinden Tam Çeviri)}
-\date{23 Aralık 2026}
+\date{24 Aralık 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Bu makale, iki oyunculu simetrik \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto (Albay Blotto) oyununu} değişen kulvar (cephe) sayıları ($K$), asker bütçeleri ($S$) ve kazanma kuralları (\emph{kazanılan toplam net kulvar farkı} ile \emph{kulvar çoğunluğuyla maç kazanma}) altında analitik, algoritmik ve deneysel olarak eksiksiz biçimde incelemektedir. İlk olarak, stratejileri kendine karşı beklenen getiri ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) veya elle seçilmiş birkaç rakip üzerinden sınamanın neden \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash dengesini} kanıtlayamayacağını gösteriyor; bunun yerine en yıkıcı \href{https://en.wikipedia.org/wiki/Best_response}{en iyi tepki (best response)} rakibine karşı dayanıklılığı ölçen en kötü durum \textbf{sömürülebilirlik (exploitability)} ölçütünü ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) kuruyoruz. İkinci olarak, üç yaklaşık sürekli örnekleme algoritmasını iki kesin yapıyla denetliyoruz: $K=3$ için \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Şapka-Kutusu} küre izdüşümü üreteci ve genel $K \ge 2$ için blok-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} üreteci. Blok-antipodal yapının toplam kuralında her $K \ge 2$ için ve çoğunluk kuralında $K \in \{3, 4\}$ için tam sıfır sömürülebilirlik sağladığını cebirsel olarak kanıtlarken, $K \ge 5$'te çoğunluk ve toplam dengelerinin tamamen ayrıştığı ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$) keskin bir faz geçişi ortaya koyuyoruz. Üçüncü olarak, tam sayılı asker bütçeleri $S$ için $296.010$ saf stratejiyi $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{bölünüm yörüngesine} sıkıştıran kesin bir \href{https://en.wikipedia.org/wiki/Linear_programming}{Doğrusal Programlama (LP)} çözücüsü ile Poker'i çözen \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} yönteminin normal-form çekirdeği olan \textbf{Regret Matching+ (CFR+ / RM+)} ve \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play} algoritmalarını karşılaştırıyor; RM+'nın tıpkı Poker'de olduğu gibi sömürülebilirliği $2.3 \times 10^{-5}$ seviyesine indirdiğini gösteriyoruz. Tüm sürekli sonuçlar \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse (seçim yanlılığı)} hatasından arındırılmış $2.000.000$ bağımsız örneklemli Held-Out Monte Carlo aramasıyla doğrulanmıştır.
+Bu makale, iki oyunculu simetrik \href{https://en.wikipedia.org/wiki/Blotto_game}{Colonel Blotto (Albay Blotto) oyununu} değişen kulvar (cephe) sayıları ($K$), asker bütçeleri ($S$) ve kazanma kuralları (\emph{kazanılan toplam net kulvar farkı} ile \emph{kulvar çoğunluğuyla maç kazanma}) altında analitik, algoritmik ve deneysel olarak eksiksiz biçimde incelemektedir. İlk olarak, stratejileri kendine karşı beklenen getiri ($\mathbb{E}[u(\sigma,\sigma)] \approx 0$) veya elle seçilmiş birkaç rakip üzerinden sınamanın neden \href{https://en.wikipedia.org/wiki/Nash_equilibrium}{Nash dengesini} kanıtlayamayacağını gösteriyor; bunun yerine en yıkıcı \href{https://en.wikipedia.org/wiki/Best_response}{en iyi tepki (best response)} rakibine karşı dayanıklılığı ölçen en kötü durum \textbf{sömürülebilirlik (exploitability)} ölçütünü ($\expl(\sigma) = \sup_y \mathbb{E}_{X \sim \sigma}[u(y, X)]$) kuruyoruz. İkinci olarak, üç yaklaşık sürekli örnekleme algoritmasını iki kesin yapıyla denetliyoruz: $K=3$ için \href{https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder}{Archimedes Şapka-Kutusu} küre izdüşümü üreteci ve genel $K \ge 2$ için blok-antipodal \href{https://en.wikipedia.org/wiki/Copula_(probability_theory)}{copula} üreteci. Blok-antipodal yapının toplam kuralında her $K \ge 2$ için ve çoğunluk kuralında $K \in \{3, 4\}$ için tam sıfır sömürülebilirlik sağladığını cebirsel olarak kanıtlarken, $K \ge 5$'te çoğunluk ve toplam dengelerinin tamamen ayrıştığı ($\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$) keskin bir faz geçişi ortaya koyuyoruz. Üçüncü olarak, tam sayılı asker bütçeleri $S$ için $296.010$ saf stratejiyi $436$ \href{https://en.wikipedia.org/wiki/Partition_(number_theory)}{bölünüm yörüngesine} sıkıştıran kesin bir \href{https://en.wikipedia.org/wiki/Linear_programming}{Doğrusal Programlama (LP)} çözücüsü ile Poker'i çözen \href{https://en.wikipedia.org/wiki/Counterfactual_regret_minimization}{Counterfactual Regret Minimization} yönteminin normal-form çekirdeği olan \textbf{Regret Matching+ (CFR+ / RM+)} ve \href{https://en.wikipedia.org/wiki/Fictitious_play}{Fictitious Play} algoritmalarını karşılaştırıyor; RM+'nın tıpkı Poker'de olduğu gibi sömürülebilirliği $2.3 \times 10^{-5}$ seviyesine indirdiğini gösteriyoruz. Tüm sürekli sonuçlar \href{https://en.wikipedia.org/wiki/Winner's_curse}{winner's curse (seçim yanlılığı)} hatasından arındırılmış $2.000.000$ bağımsız örneklemli Held-Out Monte Carlo aramasıyla doğrulanmış; ayrıca sürekli dengeleri, $K=5$ çoğunluk kırılmasının tam $+1/10$ kapalı formunu, $S=3$ ile $S \ge 4$ keskin saf-strateji sınırını ve sıfır toleranslı rasyonel \href{https://en.wikipedia.org/wiki/Farkas'_lemma}{Farkas} ayrıklık sertifikalarını kapsayan on altı temel teorem \href{https://en.wikipedia.org/wiki/Lean_(proof_assistant)}{Lean 4} ispat asistanında (\texttt{lean/Blotto/}, sıfır \texttt{sorry}) makine tarafından doğrulanmıştır.
 \end{abstract}
 
 \tableofcontents
@@ -349,11 +349,67 @@ Dört düz eğrinin tamamı (doğrusal ortalamalı RM+) dik bir eğimle $10^{-4}
 \end{itemize}
 
 % =============================================================================
+\section{Lean 4 ile Makine-Onaylı Formal Doğrulama: Uyumlu Çıkan Kanıtlar ve Keskinleştirilen Sınırlar}
+% =============================================================================
+
+Gizli analitik gözden kaçırmaları veya kayan noktalı LP yuvarlama artefaktlarını tamamen ortadan kaldırmak amacıyla, oyunun temel matematiksel iddialarını \textbf{\href{https://en.wikipedia.org/wiki/Lean_(proof_assistant)}{Lean 4}} (\texttt{v4.37.1} ve \texttt{Mathlib4}, \texttt{lean/Blotto/} klasörü) içinde formülleştirdik. Lean çekirdeği tavizsiz bir hakem görevi gördüğü için her tanım ve çıkarım sıfırdan tip kontrolünden geçmek zorundaydı. Dört modül (\texttt{Basic.lean}, \texttt{Continuous.lean}, \texttt{Discrete.lean} ve \texttt{AxiomCheck.lean}) genelinde toplam on altı teorem \textbf{sıfır \texttt{sorry} yer tutucusuyla} derlenmiş ve yalnızca Lean'in üç standart temel matematik aksiyomuna (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} --- \texttt{\#print axioms} ile doğrulandı, \texttt{native\_decide} derleyici güveni kullanılmadı) dayandığı kanıtlanmıştır.
+
+Formalizasyon yalnızca bir onay mührü olmamış, merkezi denge teoremlerimizi \textbf{birebir doğrularken} üç ince sınır iddiasını \textbf{keskinleştiren} aktif bir denetim işlevi görmüştür:
+
+\begin{enumerate}
+  \item \textbf{Birebir Uyumlu Çıkan İddialar (Makale Sonuçlarıyla \%100 Örtüşme):}
+  \begin{itemize}
+    \item Getiri ters-simetrisi (\texttt{uAdd\_antisymm}, \texttt{uMaj\_antisymm}) ve kendine karşı oynatma testlerinin matematiksel geçersizliği (\texttt{uMaj\_self\_zero}: \emph{her} $x$ tahsisi için $u_{\text{maj}}(x, x) = 0$).
+    \item $K = 3$ üzerinde Lemma 1 (\texttt{k3\_no\_sweep}, \texttt{k3\_uMaj\_eq\_three\_mul\_uAdd}): eşit birim bütçe ve cephe eşitliği yokluğunda $3-0$ süpürmenin imkânsızlığı ve $u_{\text{maj}} = 3\,u_{\text{add}}$ denkliği.
+    \item Teorem 3 (\texttt{uniform\_marginal\_uAdd\_nonpos}) ve $K=3$ Gross sömürülemezliği (\texttt{k3\_gross\_uMaj\_nonpos}, \texttt{k3\_gross\_uMaj\_eq\_zero\_of\_le\_two\_thirds}).
+    \item \textbf{Teorem 4 ($K = 4$ Sürekli Çoğunluk Dengesi, \texttt{k4\_symmetric\_antipodal\_uMaj\_nonpos}):} İki bağımsız antipodal çiftin $(U_1, \frac{1}{2}-U_1)$ ve $(U_2, \frac{1}{2}-U_2)$ 9-hücreli ortak olasılık konvolüsyonundan ikinci dereceden çapraz terim sadeleşmesiyle (\texttt{k4\_convolution\_cancel}) doğrudan doğrulandı.
+  \end{itemize}
+
+  \item \textbf{Keskinleştirme 1 --- $K = 3$ Saf-Strateji Nash Eşiği ($S = 3$ vs.\ $S \ge 4$):}
+  Sözel anlatımlarda sıkça gevşek biçimde ``$S \ge 3$ asker için saf Nash dengesi yoktur'' denir. Lean'de evrensel saf-strateji yenilgisini kanıtlamaya çalışmak tam sayı sınırını anında izole etti:
+  \begin{itemize}
+    \item $K = 3, S = 3$ iken eşit tahsis $x = (1, 1, 1)$ \textbf{gerçek bir saf-strateji Nash dengesidir} (\texttt{s3\_ones\_is\_pure\_nash}): iki cepheyi kesin kazanmak $2 + 2 = 4 > 3$ asker gerektirir; en keskin sapma olan $(2, 1, 0)$ ise 2. cephede berabere kalarak ($+1 + 0 - 1 = 0$) üstünlük kuramaz.
+    \item Saf dengelerin tamamen yok olduğu kesin eşik $\mathbf{S \ge 4}$'tür: \texttt{no\_pure\_nash\_k3\_discrete} teoremi (\texttt{exists\_weak\_pair} ve \texttt{beats\_on\_two\_fronts} üzerinden yapısal olarak), her $S \ge 4$ ve her deterministik $x$ için bir cephede $\ge 2$ asker bulunduğunu, diğer iki cepheye en çok $S - 2$ asker kaldığını ve saldırganın bu iki cepheyi kesin yenerek ($+1 + 1 - 1 = +1 > 0$) her saf stratejiyi devirdiğini kanıtlar.
+  \end{itemize}
+
+  \item \textbf{Keskinleştirme 2 --- $K = 5$ Çoğunluk Kırılmasının Tam Analitik Kapalı Formu ($+1/10 = +0.100000$):}
+  Formalizasyon öncesinde \texttt{uniform\_marginal\_general(K=5)} stratejisinin çoğunluk kuralındaki $+0.0997 \pm 0.0007$ sömürülebilirliği yalnızca ampirik bir Held-Out Monte Carlo ölçümüydü (Deney E5). \texttt{Blotto/Continuous.lean} kurulurken kanıtlanan \texttt{k5\_three\_block\_disjoint\_ge\_third} teoremi kritik bir yapıyı ortaya çıkardı: toplamı $3/5$ olan negatif olmayan herhangi bir 3-cephe bloğunda $1/3 + 1/3 = 2/3 > 3/5$ olduğu için iki farklı cephe \emph{asla} aynı anda $1/3$'e ulaşamaz. $\{X_i \ge 1/3\}$ olaylarının ikişerli ayrıklığı sayesinde, $U[0, 2/5]$ marjinalli \emph{her} 3-blok eşlemesi ile 2-blok antipodal çiftin birleşimi, odaklanmış $y^* = (1/3, 1/3, 1/3, 0, 0)$ saldırganına \textbf{analitik olarak tam $+1/10 = +0.100000$} beklenen çoğunluk kazancı verir (\texttt{k5\_block\_antipodal\_exact\_exploitability}) --- $2.000.000$ örneklemli Monte Carlo ölçümümüzle ($+0.09975 \pm 0.00070$) $0.35$ standart hata içinde tam uyum sağlamıştır!
+
+  \item \textbf{Keskinleştirme 3 --- Sıfır Toleranslı Rasyonel ve Farkas Sertifikaları ($10^{-13}$ Kayan Nokta Şerhinin Kaldırılması) ile $K = 4$ Tek-$S$ Paritesi:}
+  \begin{itemize}
+    \item \texttt{Blotto/Discrete.lean} içinde \texttt{allComps K S} üretecinin \emph{tüm} geçerli tam sayılı asker dağılımlarını ürettiğini tümevarımla kanıtladık (\texttt{mem\_allComps\_of\_length\_sum}). Lean çekirdeğinin tam sayılı/rasyonel indirgeyicisi (\texttt{decide}) ile $(K=3, S=6)$ (\texttt{k3\_s6\_exact\_nash}, $7$ saf profil üzerinde düzgün $1/7$) ve $(K=3, S=10)$ (\texttt{k3\_s10\_exact\_nash}) için kesin Nash dengeleri sertifikalandı; ayrıca $(K=5, S=6)$ üzerindeki açık bir tam sayılı \textbf{\href{https://en.wikipedia.org/wiki/Farkas'_lemma}{Farkas} ikil tanığı} (\texttt{k5\_s6\_add\_and\_maj\_equilibria\_disjoint}; $4, 27, 5$ yörünge ağırlıklarıyla $210$ saf stratejinin her birine karşı $\ge 2/80 = +1/40 > 0$) yardımıyla $\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$ ayrıklığının \textbf{tüm 210 boyutlu simpleks üzerinde} (permütasyon simetrisi varsayılmasa bile!) geçerli olduğu sıfır yuvarlama hatasıyla ispatlandı.
+    \item Sertifika çıkarımı sırasında tüm $S \in \{3, \dots, 15\}$ bütçelerinin taranması kesikli $K = 4$ gözlemimizi de netleştirdi: Deney E2'de test edilen \emph{çift} bütçelerin ($S \in \{8, 12, 20, 30, 40\}$) tamamı iki tam sayı yarı-bütçeye $(S/2, S/2)$ bölünebildiği için ortak \texttt{add}+\texttt{maj} dengesine sahiptir ($\text{açık} = 0$); buna karşılık \emph{tek} bütçeler ($S \in \{9, 11, 13, 15\}$) iki eşit tam yarıya bölünemediğinden $S \to \infty$ sürekli limitindeki Teorem 4 dengemize doğru sıfırlanan küçük bir $O(1/S)$ sonlu-granülerlik farkı ($S=9$'da $1/108 \approx 0.0093$; $S=11$'de $1/216 \approx 0.0046$) gösterir --- oysa $K \ge 5$'te ayrışma hem $K \mid S$ iken ($S = 15, 20, 30$) hem de sürekli limitte ($+1/10$) kalıcıdır.
+  \end{itemize}
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Lean 4 Formal Doğrulama Denetimi Özeti (\texttt{lean/Blotto/}, Sıfır \texttt{sorry})}
+\label{tab:lean}
+\small
+\begin{tabular}{@{}llp{6.2cm}l@{}}
+\toprule
+\textbf{Modül} & \textbf{Temel Formal Teorem} & \textbf{Matematiksel İfade ve Denetim Sonucu} & \textbf{Durum} \\
+\midrule
+\texttt{Basic.lean} & \texttt{uMaj\_self\_zero} & $\forall x,\, u_{\text{maj}}(x,x)=0$: kendine karşı $E=0$ testi bilgi taşımaz & Doğrulandı \\
+\texttt{Basic.lean} & \texttt{s3\_ones\_is\_pure\_nash} & $K=3, S=3$ iken $(1,1,1)$ \emph{gerçek} bir saf Nash dengesidir & Keskinleşti ($S=3$) \\
+\texttt{Basic.lean} & \texttt{no\_pure\_nash\_k3\_discrete} & $K=3$'te her $S \ge 4$ için tüm saf stratejiler kesin yenilir & Keskinleşti ($S \ge 4$) \\
+\texttt{Basic.lean} & \texttt{k3\_uMaj\_eq\_three\_mul\_uAdd} & Lemma 1: eşitliksiz $K=3$'te $u_{\text{maj}} = 3\,u_{\text{add}}$ & Doğrulandı \\
+\texttt{Basic.lean} & \texttt{uniform\_marginal\_uAdd\_nonpos} & Teorem 3: $U[0, 2/K]$ marjinalleri \texttt{add} oyununda sömürülemez & Doğrulandı \\
+\texttt{Continuous.lean} & \texttt{k4\_symmetric\_antipodal\_...} & Teorem 4: bağımsız antipodal çiftler $K=4$ \texttt{maj}'da tam Nash & Doğrulandı \\
+\texttt{Continuous.lean} & \texttt{k5\_block\_antipodal\_exact\_...} & $K=5$ \texttt{maj}'da tam $+1/10$ sömürülebilirlik (MC: $+0.0997$) & Kapalı Form Bulundu \\
+\texttt{Discrete.lean} & \texttt{k3\_s6\_exact\_nash}, \texttt{k3\_s10\_...} & Tüm saf dizilimlere karşı tam $\mathbb{Z}/\mathbb{Q}$ Nash sertifikaları & Sıfır-Float Kanıt \\
+\texttt{Discrete.lean} & \texttt{k5\_s6\_add\_and\_maj\_...} & $\Eq(\text{add}) \cap \Eq(\text{maj}) = \emptyset$ için kesin Farkas ikil kanıtı & Sıfır-Float Kanıt \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
 \section{Sentez: Colonel Blotto Nash Dengesinin Altı Davranış Yasası}
 % =============================================================================
 
 \begin{enumerate}
-  \item \textbf{Hiçbir Saf Strateji Ayakta Kalamaz:} Önemsiz dejenere uçlar dışında deterministik tahsisler $\%100$ sömürülür; denge doğası gereği rastgeledir.
+  \item \textbf{Küçük Bütçe Eşiği Üzerinde Hiçbir Saf Strateji Ayakta Kalamaz:} $K=3$'te $S \ge 4$ olduğu andan itibaren (beraberlik korumalı $S=3$, $(1,1,1)$ sınırı üzerinde) deterministik tahsisler $\%100$ kesin sömürülür; denge doğası gereği rastgeledir.
   \item \textbf{Ortalamanın İki Katı ($2B/K$) Tavanı:} Sürekli toplam oyununda (ve $K \in \{3,4\}$ çoğunluk oyununda) optimal komutan hiçbir cepheye ortalamanın iki katından ($2B/K$) fazla kaynak yatırmaz ve kütleyi $[0, 2B/K]$ üzerinde düzgün yayar.
   \item \textbf{Güçlü Negatif Ortak Bağımlılık (Copula):} Toplamlarına bölünmüş bağımsız rastgele ağırlıklar ($\text{Dirichlet}(1,\dots,1)$) $1/K$ etrafında yığılır ve ağır kaybeder. Denge, bir cephedeki yüklenmeyi diğer cephedeki fedayla dengeleyen sıkı negatif korelasyon (küre izdüşümü veya antipodal çiftler) gerektirir.
   \item \textbf{Politop Çoğulluğu ve Parite Kafesleri:} Sonlu-$S$ dengeleri, uç köşelerinde $2:1$ çift--tek salınımı sergileyen konveks bir politop oluşturur ve CDF bazında $O(1/S)$ hızıyla $U[0, 2/K]$'ya yakınsar.
